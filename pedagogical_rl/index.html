@@ -992,6 +992,15 @@ html.presenter-mode #slide-qr, html.presenter-mode #qr-overlay { display: none !
 #lang-toggle[hidden] { display: none !important; }
 .fig-cap b, .fig-cap strong { color: #222220; }   /* caption sits on a white frame in BOTH themes */
 
+.anim-pop {
+  position: absolute; top: 8px; left: 10px; z-index: 3;
+  font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
+  color: #3f3f3a; background: rgba(255,255,255,0.92); border: 1px solid #d4d4cc; border-radius: 999px;
+  padding: 3px 9px; text-decoration: none; backdrop-filter: blur(4px); box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+  transition: border-color 0.15s, color 0.15s;
+}
+.anim-pop:hover { color: #111; border-color: #888; }
+
 .prl-table + .jump-lead { margin-top: 16px; } h2 sub { font-size: .6em; }
 .prl-math { font-size: 23px; line-height: 1.55; text-align: left; } .prl-math .dim { opacity: .7; font-size: .85em; }
 .prl-table { width: 100%; font-size: 15.5px; } .prl-table td { vertical-align: top; } .prl-ex td { font-size: 17px; line-height: 1.4; padding-top: 12px; padding-bottom: 12px; }
@@ -2303,6 +2312,17 @@ if (isPresenter) {
 }
 // Animations that finished loading before this script ran missed their cue: start the visible one now
 if (!isPresenter) { const a0 = getAnimForSlide(current); if (showAllParts()) EMBEDDED_ANIMS.forEach(x => sendAnimCmd(x, 'end')); else if (a0) sendAnimCmd(a0, 'goto', a0.idx); }
+</script>
+<script>
+/* "Open in new tab" link on each animation frame: the standalone page loops by itself and has its own playback bar. */
+document.querySelectorAll('.fig-frame iframe.deck-anim').forEach(function (f) {
+  var a = document.createElement('a');
+  a.className = 'anim-pop'; a.target = '_blank'; a.rel = 'noopener';
+  var p = (f.getAttribute('src') || '').split('?'), q = (p[1] || '').split('&').filter(function (x) { return x && x !== 'pause' && x.indexOf('id=') !== 0; }).join('&');
+  a.href = p[0] + (q ? '?' + q : '');   // drop the deck-only options, keep e.g. ?v= so the browser never opens an outdated copy
+  a.textContent = '\u2197 Open in new tab'; a.title = 'Open this animation on its own page, full size';
+  f.parentNode.insertBefore(a, f);
+});
 </script>
 </body>
 </html>
