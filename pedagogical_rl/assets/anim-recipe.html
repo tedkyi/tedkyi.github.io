@@ -151,7 +151,7 @@ html.embedded .controls .hint { display: none; } html.embedded .controls .speed 
     var g, i, j, RX = 440, Y = function (i) { return 52 + i * 46; };
     var Rw = [[1,1,1],[1,1,1],[1,1,1],[0,1,1]], Gv = [[.10,.40,.85],[.45,.65,.90],[.15,.35,.80],[.80,.80,.90]];
     wire(svg, [[160,82],[200,110]]); wire(svg, [[160,162],[200,140]]); wire(svg, [[380,125],[430,125]]);
-    wire(svg, [[690,125],[760,85]]); wire(svg, [[690,125],[760,185]]); 
+    wire(svg, [[708,68],[708,206]]); wire(svg, [[708,85],[760,85]]); wire(svg, [[708,185],[760,185]]);   // rows feed one rail, the rail feeds both boxes
     var ret = [[1130,236],[1130,268],[290,268],[290,182]]; var rw = wire(svg, ret, G, '7 6');
     R(svg, 20, 60, 140, 44); T(svg, 'problem x', 90, 88, 17, 600, INK, 'middle');
     R(svg, 20, 140, 140, 44, YL, YB, 8, 1.6); T(svg, 'answer c', 90, 168, 17, 700, INK, 'middle');
@@ -165,14 +165,20 @@ html.embedded .controls .hint { display: none; } html.embedded .controls .speed 
     var cells = [], nums = [];
     for (i = 0; i < 4; i++) { cells.push([]); for (j = 0; j < 7; j++) { var c = R(svg, RX + j * 36, Y(i), 32, 32, '#BFE3C8', G, 6, 1); cells[i].push(c); }
       nums.push([T(svg, '', 980, Y(i) + 23, 18, 700, DIM, 'middle'), T(svg, '', 1050, Y(i) + 23, 18, 700, BL, 'middle'), T(svg, '', 1130, Y(i) + 23, 20, 700, G, 'middle')]); }
-    function paint(i, gv, r) { cells[i].forEach(function (c, j) { var hard = j === 3 ? 1 : j === 5 ? .55 : 0, d = hard * (1 - gv) * 1.15; set(c, {fill: d > .06 ? lerpc('#BFE3C8', '#BF3B3B', d) : '#BFE3C8', stroke: d > .5 ? RD : G}); }); }
+    function tint(c, j, gv) { var hard = j === 3 ? 1 : j === 5 ? .55 : 0, d = hard * (1 - gv) * 1.15; set(c, {fill: d > .06 ? lerpc('#BFE3C8', '#BF3B3B', d) : '#BFE3C8', stroke: d > .5 ? RD : G}); }
+    function paint(i, gv, r) { cells[i].forEach(function (c, j) { tint(c, j, gv); }); }
     function put(i, pass) { var r = Rw[i][pass], gv = Gv[i][pass]; paint(i, gv, r); nums[i][0].textContent = r; nums[i][1].textContent = f2(gv); nums[i][2].textContent = f2(r * gv); set(nums[i][0], {fill: r ? G : RD}); set(nums[i][2], {fill: gcol(r * gv)}); }
     addF(0, function (u) { for (var i = 0; i < 4; i++) { put(i, 0); cells[i].forEach(function (c, j) { op(c, lin(u, .3 + i * .05 + j * .06, .36 + i * .05 + j * .06)); }); nums[i].forEach(function (n) { op(n, 0); }); } op(rw, .25); });
     [0, .06, .12].forEach(function (d) { packet(0, svg, [[160,82],[290,110]], d, .28 + d, INK); packet(0, svg, [[160,162],[290,140]], d, .28 + d, YB); });
     for (i = 0; i < 4; i++) for (j = 0; j < 4; j++) packet(0, svg, [[380,125],[430,125],[RX + 16 + j * 60, Y(i) + 16]], .24 + i * .05 + j * .1, .36 + i * .05 + j * .1, G, 5);
     // scoring
-    addF(1, function (u) { if (u <= 0) return; for (var i = 0; i < 4; i++) { op(nums[i][0], lin(u, .45 + i * .08, .5 + i * .08)); op(nums[i][1], lin(u, .45 + i * .08, .5 + i * .08)); op(nums[i][2], lin(u, .62 + i * .08, .68 + i * .08)); } });
-    for (i = 0; i < 4; i++) { var a = i * .08; packet(1, svg, [[690, Y(i) + 16],[760,85],[930,85],[1050, Y(i) + 16]], a, a + .46, BL); packet(1, svg, [[690, Y(i) + 16],[760,185],[930,185],[980, Y(i) + 16]], a, a + .46, DIM); }
+    addF(1, function (u) { if (u <= 0) return; for (var i = 0; i < 4; i++) { var s = i * .2; op(nums[i][1], lin(u, s + .3, s + .33)); op(nums[i][0], lin(u, s + .33, s + .36)); op(nums[i][2], lin(u, s + .36, s + .4)); } });
+    // one row at a time: every token streams right into the student (G); only the last one, the answer, goes to the verifier (R)
+    for (i = 0; i < 4; i++) { var a = i * .2, yr = Y(i) + 16;
+      for (j = 0; j < 7; j++) packet(1, svg, [[RX + 16 + j * 36, yr],[708, yr],[708, 85],[760, 85]], a + j * .016, a + .12 + j * .016, BL, 6);
+      packet(1, svg, [[RX + 232, yr],[708, yr],[708, 185],[760, 185]], a + .12, a + .24, DIM, 6);
+      packet(1, svg, [[930, 85],[950, 85],[950, yr],[1050, yr]], a + .21, a + .31, BL, 7);
+      packet(1, svg, [[930, 185],[950, 185],[950, yr],[980, yr]], a + .25, a + .34, DIM, 7); }
     // three updates
     var passT = T(svg, '', 710, 292, 16, 700, G, 'middle');
     addF(2, function (u) {
@@ -187,7 +193,7 @@ html.embedded .controls .hint { display: none; } html.embedded .controls .speed 
     var low = add(3, G0(svg), 0, .15); R(low, 440, 312, 252, 172, '#FAFAF7', BD, 12); T(low, 'training set: (x, solution)', 566, 332, 14, 700, DIM, 'middle');
     var nc = add(3, G0(svg), .1, .3); R(nc, 200, 340, 180, 90, '#fff', RD, 12, 1.6); T(nc, 'answer c', 290, 376, 18, 700, DIM, 'middle'); T(nc, 'not included', 290, 402, 16, 700, RD, 'middle'); mk(nc, 'line', {x1: 250, x2: 330, y1: 370, y2: 370, stroke: RD, 'stroke-width': 2.5});
     addF(3, function (u) { if (u <= 0) return; op(rw, .25); passT.textContent = 'fresh solutions from the trained teacher'; for (var i = 0; i < 4; i++) put(i, 2); nums[3][0].textContent = '0'; set(nums[3][0], {fill: RD}); nums[3][2].textContent = '0.00'; set(nums[3][2], {fill: RD}); set(cells[3][6], {fill: '#F4C7C7', stroke: RD}); });
-    for (i = 0; i < 3; i++) (function (i) { var gg = G0(svg); for (var j = 0; j < 7; j++) R(gg, RX + j * 36, 0, 32, 26, '#BFE3C8', G, 5, 1);
+    for (i = 0; i < 3; i++) (function (i) { var gg = G0(svg); for (var j = 0; j < 7; j++) tint(R(gg, RX + j * 36, 0, 32, 26, '#BFE3C8', G, 5, 1), j, Gv[i][2]);   // same tints as the rollout it copies
       addF(3, function (u) { var t = seg(u, .2 + i * .1, .5 + i * .1); op(gg, u > 0 ? lin(u, .15, .2) : 0); set(gg, {transform: 'translate(0,' + mix(Y(i), 344 + i * 33, t) + ')'}); }); })(i);
     var wr = add(3, G0(svg), .75, .95); R(wr, RX, 443, 248, 26, 'none', RD, 5, 1.4).setAttribute('stroke-dasharray', '6 5'); T(wr, 'wrong answer: left out', 564, 461, 14, 700, RD, 'middle');
     // supervised fine-tuning
@@ -203,7 +209,7 @@ html.embedded .controls .hint { display: none; } html.embedded .controls .speed 
     return {};
   }
 
-  var TEXT = [["Teacher writes", "<p><b>Step 1.</b> The teacher sees the problem and the answer and writes four solutions. Each square is a token; red squares are ones the student would find hard to reach.</p>"], ["Two scores", "<p>Each solution gets two scores. <b>R</b>: is the final answer correct, 1 or 0? <b>G</b>: how reachable is the solution for the student, from 0 to 1? The reward is R \u00d7 G.</p>"], ["Teacher improves", "<p>The update follows GRPO: reward minus the group mean, applied to every token of the rollout. Even four correct solutions differ in G, so the advantages are rarely all zero, unlike in pitfall 1.</p>"], ["Build the SFT set", "<p><b>Step 2 begins.</b> Sample fresh solutions from the trained teacher and keep only the correct ones. Each is paired with the problem <b>without</b> the answer.</p>"], ["Fine-tune the student", "<p><b>SFT on those pairs.</b> The prompt holds only the problem, so the student must learn to produce the reasoning without the answer key. No reward is used in this step.</p>"], ["Repeat (optional)", "<p><b>Optionally, repeat.</b> The improved student becomes the new judge, and the teacher trains again. In the paper, only the molecule task runs the whole loop a second time.</p>"]], DUR = [2.6, 3.0, 6.0, 2.6, 3.0, 3.0];
+  var TEXT = [["Teacher writes", "<p><b>Step 1.</b> The teacher sees the problem and the answer and writes four solutions. Each square is a token; red squares are ones the student would find hard to reach.</p>"], ["Two scores", "<p>Each solution gets two scores. <b>G</b>, from 0 to 1: the frozen student reads every token and rates how reachable the solution is. <b>R</b>, 1 or 0: the verifier checks only the final answer. The reward is R \u00d7 G.</p>"], ["Teacher improves", "<p>The update follows GRPO: reward minus the group mean, applied to every token of the rollout. Even four correct solutions differ in G, so the advantages are rarely all zero, unlike in pitfall 1.</p>"], ["Build the SFT set", "<p><b>Step 2 begins.</b> Sample fresh solutions from the trained teacher and keep only the correct ones. Each is paired with the problem <b>without</b> the answer.</p>"], ["Fine-tune the student", "<p><b>SFT on those pairs.</b> The prompt holds only the problem, so the student must learn to produce the reasoning without the answer key. No reward is used in this step.</p>"], ["Repeat (optional)", "<p><b>Optionally, repeat.</b> The improved student becomes the new judge, and the teacher trains again. In the paper, only the molecule task runs the whole loop a second time.</p>"]], DUR = [2.6, 4.4, 6.0, 2.6, 3.0, 3.0];
   STEPS = TEXT.map(function (a, i) { return {label: a[0], caption: a[1], dur: DUR[i] || (STEPS[i] ? STEPS[i].dur : 2.4), draw: function (S, u) { drawStep(i, u); }}; });
 
   /* ---------- to here; below is the engine, leave as is ---------- */
