@@ -1,0 +1,2245 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pedagogical RL: an explainer</title>
+<meta name="deck-name" content="Pedagogical RL">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet">
+<!-- Optional: per-slide QR codes (also set SLIDE_LINK in the script below) -->
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<!-- Optional: KaTeX for real typeset math (then call katex.render(tex, el, {displayMode:true}) on .math-box children)
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script> -->
+<script>
+  (function(){
+    var params = new URLSearchParams(window.location.search);
+    var t = params.get('theme') || localStorage.getItem('prh-theme') || 'light';
+    document.documentElement.setAttribute('data-theme', t);
+    var lg = params.get('lang') || localStorage.getItem('prh-lang') || 'en';
+    document.documentElement.setAttribute('lang', lg === 'pl' ? 'pl' : 'en');
+    var md = params.get('mode') || localStorage.getItem('prh-mode') || 'full';
+    document.documentElement.setAttribute('data-mode', md === 'talk' ? 'talk' : 'full');
+    // Uniform deck zoom: slides are designed on a 1440x810 canvas and scaled up on bigger screens.
+    function deckZoom() {
+      var W = window.innerWidth, H = window.innerHeight;
+      var z = Math.max(0.75, Math.min(2, Math.min(W / 1440, H / 810)));
+      var r = document.documentElement.style;
+      r.setProperty('--z', z.toFixed(4));
+      r.setProperty('--vh', (H / 100 / z).toFixed(3) + 'px');
+      r.setProperty('--vw', (W / 100 / z).toFixed(3) + 'px');
+    }
+    deckZoom();
+    window.addEventListener('resize', deckZoom);
+  })();
+</script>
+<!-- Optional second language (the original deck shipped Polish): add <script src="assets/i18n-pl.js"></script> defining
+     window.PL_DECK = { key: "translated innerHTML" }, then put data-i18n="key" on the matching elements. -->
+<style>
+/* =====================================================================
+   DESIGN SYSTEM — Warm Paper Light (mknn-alignment-v2) + Slate Dark
+   Typography: Inter (headings/body) + JetBrains Mono (chrome/math/tags)
+===================================================================== */
+:root {
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+[data-theme="light"] {
+  --bg:            #FAFAF7;
+  --bg-deep:       #F0F0EA;
+  --bg-card:       #F2F2EE;
+  --bg-card-alt:   #E9E9E2;
+  --frame:         #FFFFFF;
+  --text:          #222220;
+  --text-dim:      #4D4D48;
+  --text-muted:    #66665F;
+  --amber:         #A85B22;
+  --amber-soft:    rgba(200, 120, 58, 0.11);
+  --blue:          #3B6896;
+  --blue-soft:     rgba(74, 120, 168, 0.11);
+  --green:         #1F7F3A;
+  --green-soft:    rgba(46, 154, 77, 0.11);
+  --green-glow:    rgba(46, 154, 77, 0.06);
+  --red:           #BF3B3B;
+  --red-soft:      rgba(212, 80, 80, 0.10);
+  --purple:        #6B50B8;
+  --purple-soft:   rgba(107, 80, 184, 0.10);
+  --border:        #DEDED8;
+  --border-bright: #C5C5BC;
+  --grid:          #E6E6DF;
+  --rule:          #D6D6CE;
+  --katex-color:   #222220;
+  --shadow-card:   0 2px 6px rgba(0,0,0,0.035), 0 10px 26px rgba(0,0,0,0.04);
+}
+
+[data-theme="dark"] {
+  --bg:            #0C0F14;
+  --bg-deep:       #080A0E;
+  --bg-card:       #141922;
+  --bg-card-alt:   #1B222E;
+  --frame:         #FFFFFF;
+  --text:          #E8ECF2;
+  --text-dim:      #9EA7B6;
+  --text-muted:    #677080;
+  --amber:         #F09A48;
+  --amber-soft:    rgba(240, 154, 72, 0.13);
+  --blue:          #5EA3EC;
+  --blue-soft:     rgba(94, 163, 236, 0.13);
+  --green:         #3CD070;
+  --green-soft:    rgba(60, 208, 112, 0.13);
+  --green-glow:    rgba(60, 208, 112, 0.07);
+  --red:           #F26D6D;
+  --red-soft:      rgba(242, 109, 109, 0.12);
+  --purple:        #A78BFA;
+  --purple-soft:   rgba(167, 139, 250, 0.12);
+  --border:        #242C38;
+  --border-bright: #354052;
+  --grid:          #171D26;
+  --rule:          #202834;
+  --katex-color:   #E8ECF2;
+  --shadow-card:   0 4px 18px rgba(0,0,0,0.28);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  transition: background 0.28s ease, color 0.28s ease;
+}
+
+.katex { color: var(--katex-color); font-size: 1.06em; }
+
+/* =====================================================================
+   SLIDE ENGINE & TOP CHROME
+===================================================================== */
+:root { --z: 1; --vh: 1vh; --vw: 1vw; }
+.deck {
+  width: 100vw; height: 100vh;
+  position: relative;
+}
+@supports (height: 100dvh) {
+  .deck { height: 100dvh; }
+}
+
+.slide {
+  position: absolute; inset: 0;
+  padding: 42px calc(var(--vw) * 5.6) 28px;
+  zoom: var(--z);
+  background: var(--bg);
+  background-image: radial-gradient(circle at 1px 1px, var(--grid) 1px, transparent 0);
+  background-size: 28px 28px;
+  display: flex; flex-direction: column; justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transform: translateX(26px);
+  transition: opacity 0.32s ease, transform 0.32s ease, background-color 0.28s ease;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.slide.active {
+  opacity: 1;
+  pointer-events: auto;
+  transform: translateX(0);
+}
+.slide.exiting {
+  opacity: 0;
+  transform: translateX(-26px);
+}
+
+/* Subtle architectural corner ticks */
+.slide::before, .slide::after {
+  content: '';
+  position: fixed;
+  width: 12px; height: 12px;
+  pointer-events: none;
+  z-index: 40;
+}
+.slide.active::before {
+  top: 44px; left: 16px;
+  border-top: 1.5px solid var(--border-bright);
+  border-left: 1.5px solid var(--border-bright);
+}
+.slide.active::after {
+  bottom: 14px; right: 16px;
+  border-bottom: 1.5px solid var(--border-bright);
+  border-right: 1.5px solid var(--border-bright);
+}
+
+#topbar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 36px;
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 22px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-muted);
+  z-index: 100;
+}
+#topbar .brand {
+  display: flex; align-items: center; gap: 10px;
+  font-weight: 600; color: var(--text-dim);
+}
+#topbar .dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--green);
+  display: inline-block;
+}
+#topbar .sep { color: var(--border-bright); margin: 0 4px; }
+#topbar .section-marker .num {
+  color: var(--amber); font-weight: 700; margin-right: 4px;
+}
+#topbar .right-tools {
+  display: flex; align-items: center; gap: 14px;
+}
+#topbar .counter {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+#topbar .counter .cur { color: var(--text); font-weight: 700; }
+
+#blog-link { text-decoration: none; display: inline-block; }
+#blog-link, #theme-toggle, #presenter-btn, #glossary-btn, #lang-toggle, #mode-toggle, #parts-toggle {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 3px 8px;
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s;
+}
+#blog-link:hover, #theme-toggle:hover, #presenter-btn:hover, #glossary-btn:hover, #lang-toggle:hover, #mode-toggle:hover {
+  border-color: var(--amber);
+  color: var(--text);
+}
+[data-mode="talk"] #mode-toggle {
+  border-color: var(--green);
+  color: var(--green);
+}
+[data-mode="full"] .talk-only { display: none !important; }
+[data-mode="talk"] .full-only { display: none !important; }
+
+#progress {
+  position: fixed;
+  top: 35px; left: 0;
+  height: 2.5px;
+  background: linear-gradient(90deg, var(--amber), var(--blue) 52%, var(--green));
+  z-index: 101;
+  transition: width 0.3s ease;
+}
+
+#nav-hint {
+  position: fixed;
+  bottom: 11px; right: 34px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+  z-index: 90;
+  opacity: 0.72;
+  pointer-events: none;
+}
+#nav-hint kbd {
+  font-family: var(--font-mono);
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-card);
+  font-size: 10px;
+}
+
+/* =====================================================================
+   TYPOGRAPHY & SEMANTIC ACCENTS
+===================================================================== */
+.kicker {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--amber);
+  margin-bottom: 8px;
+  display: flex; align-items: center; gap: 8px;
+}
+.kicker::before {
+  content: '//';
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.kicker.blue { color: var(--blue); }
+.kicker.green { color: var(--green); }
+.kicker.red { color: var(--red); }
+
+h1 {
+  font-size: clamp(34px, 4.7vw, 68px);
+  font-weight: 800;
+  line-height: 1.06;
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+h2 {
+  font-size: clamp(23px, 2.55vw, 39px);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.022em;
+  color: var(--text);
+  margin-bottom: 16px;
+}
+h3 {
+  font-size: clamp(15px, 1.3vw, 19px);
+  font-weight: 700;
+  line-height: 1.28;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+.lead {
+  font-size: clamp(15px, 1.35vw, 20px);
+  line-height: 1.5;
+  color: var(--text-dim);
+  max-width: 880px;
+  margin-bottom: 18px;
+}
+p, li {
+  font-size: clamp(13.5px, 1.16vw, 17px);
+  line-height: 1.52;
+  color: var(--text-dim);
+}
+strong, b { color: var(--text); font-weight: 700; }
+.c-amber  { color: var(--amber) !important; }
+.c-blue   { color: var(--blue) !important; }
+.c-green  { color: var(--green) !important; }
+.c-red    { color: var(--red) !important; }
+.c-purple { color: var(--purple) !important; }
+.mono     { font-family: var(--font-mono); font-size: 0.91em; }
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: var(--bg-card-alt);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 1px 6px;
+  color: var(--text);
+}
+
+ul.clean {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+ul.clean li {
+  position: relative;
+  padding-left: 18px;
+}
+ul.clean li::before {
+  content: '›';
+  position: absolute;
+  left: 0; top: -1px;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--amber);
+}
+ul.clean.blue li::before  { color: var(--blue); }
+ul.clean.green li::before { color: var(--green); }
+
+/* =====================================================================
+   LAYOUT PRIMITIVES — Grids, Splits, Cards, Figure Frames, Callouts
+===================================================================== */
+.split {
+  display: grid;
+  gap: 26px;
+  align-items: center;
+  width: 100%;
+}
+.split.equal      { grid-template-columns: 1fr 1fr; }
+.split.left-wide  { grid-template-columns: 1.18fr 1fr; }
+.split.right-wide { grid-template-columns: 1fr 1.18fr; }
+.split.image-left {
+  grid-template-columns: 1.14fr 1fr;
+  align-items: center;
+}
+
+.card-grid {
+  display: grid;
+  gap: 16px;
+  width: 100%;
+}
+.card-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+.card-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+.card-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
+
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px 18px;
+  position: relative;
+  box-shadow: var(--shadow-card);
+}
+.card.white {
+  background: var(--frame);
+  color: #222220;
+}
+.card.tagged {
+  border-top: 3px solid var(--amber);
+}
+.card.tagged.blue   { border-top-color: var(--blue); }
+.card.tagged.green  { border-top-color: var(--green); }
+.card.tagged.red    { border-top-color: var(--red); }
+.card.tagged.purple { border-top-color: var(--purple); }
+
+.card .tag-label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--amber);
+  margin-bottom: 6px;
+  display: block;
+}
+.card.blue .tag-label   { color: var(--blue); }
+.card.green .tag-label  { color: var(--green); }
+.card.red .tag-label    { color: var(--red); }
+.card.purple .tag-label { color: var(--purple); }
+.big-tags .card .tag-label { font-size: 13.5px; margin-bottom: 8px; }
+.card-grid.cols-5 { grid-template-columns: repeat(5, 1fr); }
+.disc-label { font-family: var(--font-mono); font-size: 20px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px; }
+.card.candidate { background: transparent; border-style: dashed; box-shadow: none; opacity: .75; }
+
+.fig-frame {
+  position: relative;
+  background: #FFFFFF;
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.fig-src {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  z-index: 3;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #3f3f3a;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid #d4d4cc;
+  border-radius: 999px;
+  padding: 3px 9px;
+  text-decoration: none;
+  backdrop-filter: blur(4px);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  transition: border-color 0.15s, color 0.15s;
+}
+.fig-src:hover { color: #111; border-color: #888; }
+.fig-src.dark {
+  color: #e4e4e7;
+  background: rgba(24, 24, 27, 0.86);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.fig-src.dark:hover { color: #fff; border-color: rgba(255, 255, 255, 0.5); }
+.fig-frame img {
+  width: 100%;
+  height: auto;
+  max-height: min(calc(var(--vh) * 58), 520px);
+  object-fit: contain;
+  display: block;
+  border-radius: 6px;
+}
+.fig-frame.tall img {
+  max-height: min(calc(var(--vh) * 64), 580px);
+}
+.fig-frame.wide img {
+  max-height: min(calc(var(--vh) * 41), 370px);
+}
+.fig-frame iframe.deck-anim {
+  width: 100%;
+  height: min(calc(var(--vh) * 48), 440px);
+  border: 0;
+  display: block;
+  border-radius: 6px;
+}
+.fig-frame.tall iframe.deck-anim {
+  height: min(calc(var(--vh) * 64), 580px);
+}
+.fig-frame.wide iframe.deck-anim {
+  height: min(calc(var(--vh) * 42), 400px);
+}
+.fig-frame iframe.deck-anim.imprint,
+.fig-frame iframe.deck-anim.solo {
+  height: min(calc(var(--vh) * 58), 520px);
+}
+.fig-cap {
+  margin-top: 8px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: #666660;
+  text-align: center;
+  line-height: 1.35;
+}
+.fig-cap a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+.fine-print {
+  margin-top: 12px;
+  padding: 11px 15px;
+  border-radius: 10px;
+  background: var(--amber-soft);
+  border: 1px solid color-mix(in srgb, var(--amber) 35%, var(--border));
+  border-left: 3.5px solid var(--amber);
+  font-size: clamp(12.5px, 1.06vw, 15.5px);
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+.fine-print.red {
+  background: var(--red-soft);
+  border-color: color-mix(in srgb, var(--red) 35%, var(--border));
+  border-left-color: var(--red);
+}
+.fine-print.green {
+  background: var(--green-soft);
+  border-color: color-mix(in srgb, var(--green) 35%, var(--border));
+  border-left-color: var(--green);
+}
+.fine-print.blue {
+  background: var(--blue-soft);
+  border-color: color-mix(in srgb, var(--blue) 35%, var(--border));
+  border-left-color: var(--blue);
+}
+.fine-print .fp-tag {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--amber);
+  margin-right: 6px;
+}
+.fine-print.red .fp-tag   { color: var(--red); }
+.fine-print.green .fp-tag { color: var(--green); }
+.fine-print.blue .fp-tag  { color: var(--blue); }
+
+.math-box {
+  margin: 10px 0;
+  padding: 12px 18px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--green);
+  border-radius: 10px;
+  text-align: center;
+  overflow-x: auto;
+}
+
+.stat-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 10px 0;
+}
+.stat-box {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  text-align: left;
+}
+.stat-box .big {
+  font-family: var(--font-mono);
+  font-size: clamp(20px, 2.1vw, 31px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  color: var(--green);
+}
+.stat-box.amber .big { color: var(--amber); }
+.stat-box.blue .big  { color: var(--blue); }
+.stat-box.red .big   { color: var(--red); }
+.stat-box .lbl {
+  margin-top: 4px;
+  font-size: 13.5px;
+  line-height: 1.32;
+  color: var(--text-muted);
+}
+
+.pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.pill {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+}
+.pill.amber { background: var(--amber-soft); border-color: color-mix(in srgb, var(--amber) 38%, var(--border)); color: var(--amber); }
+.pill.blue  { background: var(--blue-soft);  border-color: color-mix(in srgb, var(--blue) 38%, var(--border));  color: var(--blue); }
+.pill.green { background: var(--green-soft); border-color: color-mix(in srgb, var(--green) 38%, var(--border)); color: var(--green); }
+.pill.red   { background: var(--red-soft);   border-color: color-mix(in srgb, var(--red) 38%, var(--border));   color: var(--red); }
+
+blockquote {
+  border-left: 3px solid var(--amber);
+  padding: 10px 16px;
+  margin: 10px 0;
+  background: var(--amber-soft);
+  border-radius: 0 10px 10px 0;
+  font-style: italic;
+  color: var(--text);
+  font-size: clamp(14px, 1.2vw, 17.5px);
+}
+blockquote cite {
+  display: block;
+  margin-top: 5px;
+  font-family: var(--font-mono);
+  font-style: normal;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.slide-ref {
+  margin-top: 14px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+/* Title & Act Header Slides */
+.title-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 0.85fr;
+  gap: 32px;
+  align-items: center;
+}
+.meta-bar {
+  margin-top: 24px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+.meta-bar b { color: var(--text); }
+
+/* Slide 7 embedded mKNN stage */
+.slide:has(> .mknn-stage-wrap) {
+  padding: calc(40px / var(--z)) 0 calc(10px / var(--z));
+}
+.mknn-stage-wrap {
+  zoom: calc(1 / var(--z));
+  --box: min(calc(var(--vh) * var(--z) * 100 - 60px), 96vw);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  gap: 8px;
+}
+.mknn-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: absolute; top: 10px; left: 40px; z-index: 2;
+  width: calc((100% - var(--box)) / 2 - 56px);
+  display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 14px; line-height: 1.5;
+  color: var(--text-muted);
+  pointer-events: none;
+  opacity: 0.85;
+}
+.mknn-iframe-box {
+  width: var(--box);
+  height: var(--box);
+  overflow: hidden;
+  background: #FAFAF7;
+}
+.mknn-iframe-box iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+/* Compact table */
+.mini-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: clamp(12px, 1.02vw, 14.5px);
+  margin-top: 8px;
+}
+.mini-table th, .mini-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+.mini-table th {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-muted);
+}
+.mini-table tr.highlight td {
+  background: var(--green-soft);
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* Entrance animations */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.slide.active .anim { animation: fadeUp 0.36s ease both; }
+.slide.active .d1   { animation-delay: 0.06s; }
+.slide.active .d2   { animation-delay: 0.13s; }
+.slide.active .d3   { animation-delay: 0.20s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .slide, .slide.active .anim { transition: none !important; animation: none !important; }
+}
+
+@media (max-width: 960px) {
+  .split, .split.equal, .split.left-wide, .split.right-wide, .split.image-left, .title-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .card-grid.cols-3, .card-grid.cols-4, .card-grid.cols-5 { grid-template-columns: 1fr 1fr; }
+}
+@media (max-width: 640px) {
+  .card-grid.cols-2, .card-grid.cols-3, .card-grid.cols-4, .card-grid.cols-5, .stat-strip {
+    grid-template-columns: 1fr;
+  }
+  #nav-hint { display: none; }
+}
+
+/* =====================================================================
+   SPEAKER NOTES & BROADCASTCHANNEL PRESENTER VIEW (?presenter=1 via N)
+===================================================================== */
+aside.notes { display: none; }
+
+#presenter-view {
+  display: none;
+  position: fixed; inset: 0;
+  background: var(--bg);
+  z-index: 1000;
+  flex-direction: column;
+}
+html.presenter-mode #presenter-view { display: flex; }
+html.presenter-mode .deck,
+html.presenter-mode #topbar,
+html.presenter-mode #progress,
+html.presenter-mode #nav-hint { display: none !important; }
+
+.pv-header {
+  background: var(--bg-deep);
+  border-bottom: 1px solid var(--border);
+  padding: 16px 26px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 20px;
+  align-items: center;
+}
+.pv-counter {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--green);
+}
+.pv-counter .cur { font-size: 22px; }
+.pv-title { font-size: 20px; font-weight: 700; color: var(--text); }
+.pv-section {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+}
+.pv-section .num { color: var(--amber); font-weight: 700; }
+
+.pv-notes {
+  flex: 1;
+  overflow-y: auto;
+  padding: 26px 34px;
+  max-width: 980px;
+}
+.pv-notes h4 {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--amber);
+  margin: 18px 0 6px;
+}
+.pv-notes h4:first-child { margin-top: 0; }
+.pv-notes p, .pv-notes li {
+  font-size: 16.5px;
+  line-height: 1.62;
+  color: var(--text-dim);
+  margin-bottom: 8px;
+}
+.pv-notes ul { padding-left: 20px; margin-bottom: 12px; }
+
+.pv-footer {
+  background: var(--bg-deep);
+  border-top: 1px solid var(--border);
+  padding: 13px 26px;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 24px;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.pv-next { color: var(--text-muted); }
+.pv-next b { color: var(--text); margin-left: 8px; font-family: var(--font-sans); font-size: 14px; }
+.pv-clock .lab { color: var(--text-muted); font-size: 10.5px; margin-right: 6px; text-transform: uppercase; }
+.pv-clock .val { font-weight: 700; font-size: 16px; }
+.pv-clock .val.elapsed { color: var(--green); }
+.pv-clock .val.time    { color: var(--amber); }
+
+html.in-iframe #topbar,
+html.in-iframe #progress,
+html.in-iframe #nav-hint { display: none !important; }
+/* Parts: a slide may hold several .pane blocks (direct children of the slide). One shows at a time; → / ← step
+   through them before leaving the slide. P (or the Parts button) shows all of them stacked. Opt-in: no .pane, no effect. */
+.slide > .pane { display: none; }
+.slide > .pane.on { display: block; animation: paneIn .3s ease both; }
+@keyframes paneIn { from { opacity: 0; } to { opacity: 1; } }
+.part-ind { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: .5em; font-weight: 600; color: var(--text-muted); white-space: nowrap; margin-left: .35em; }
+html.show-parts .slide > .pane { display: block; animation: none; }
+html.show-parts .slide { justify-content: flex-start; }
+html.show-parts .part-ind, html.show-parts .part-nav { display: none; }
+#parts-toggle.active { border-color: var(--green); color: var(--green); }
+
+/* Part navigator: one small bar per part, current one filled, the others clickable */
+.part-nav { display: inline-flex; gap: 5px; margin-left: 14px; vertical-align: middle; }
+.part-nav button { position: relative; width: 24px; height: 8px; border: 0; border-radius: 2px; padding: 0; background: var(--border-bright); cursor: pointer; transition: background .2s, transform .15s; }
+.part-nav button::after { content: ''; position: absolute; inset: -9px -3px; }
+.part-nav button:hover { background: var(--text-muted); transform: scaleY(1.35); }
+.part-nav button.on { background: var(--green); cursor: default; transform: none; }
+.part-nav button:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+
+/* Slide menu (click the counter, or press S) */
+#topbar .counter { cursor: pointer; user-select: none; border-radius: 5px; padding: 2px 4px; }
+#topbar .counter:hover { background: var(--bg-card); }
+#topbar .counter .caret { font-size: .8em; opacity: .7; margin-left: 2px; }
+#slide-menu { position: fixed; inset: 0; z-index: 190; display: none; }
+#slide-menu.open { display: block; }
+#slide-menu .sm-backdrop { position: absolute; inset: 0; }
+#slide-menu .sm-panel { position: absolute; right: 12px; width: min(430px, 92vw); max-height: min(74vh, 660px); overflow-y: auto; padding: 6px 6px 8px;
+  background: var(--bg); border: 1px solid var(--border-bright); border-radius: 10px; box-shadow: 0 14px 40px rgba(0,0,0,.22);
+  font-family: var(--font-sans); color: var(--text); }
+#slide-menu .sm-sec { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); padding: 10px 10px 4px; }
+#slide-menu .sm-item { display: flex; align-items: baseline; gap: 10px; width: 100%; text-align: left; background: none; border: 0; border-radius: 6px; padding: 6px 10px; color: var(--text-dim); font: 13.5px/1.3 var(--font-sans); cursor: pointer; }
+#slide-menu .sm-item .n { flex: none; width: 2.2ch; font-family: var(--font-mono); font-size: 11.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+#slide-menu .sm-item .parts { margin-left: auto; flex: none; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted); }
+#slide-menu .sm-item:hover, #slide-menu .sm-item.sel { background: var(--bg-card); color: var(--text); }
+#slide-menu .sm-item.cur { color: var(--text); font-weight: 650; box-shadow: inset 3px 0 0 var(--green); }
+html.show-parts .slide > .pane + .pane, html.show-parts .slide > .pane:first-of-type { margin-top: 22px; }
+html.show-parts .slide > .pane::before { content: attr(data-show-label); display: block; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); border-top: 1px dashed var(--border, rgba(128,128,128,.4)); padding-top: 10px; margin-bottom: 10px; }
+html.show-parts .reveal-step { opacity: 1; transform: none; pointer-events: auto; }
+.reveal-step { opacity: 0; transform: translateY(8px); transition: opacity .35s, transform .35s; pointer-events: none; }
+.reveal-step.shown { opacity: 1; transform: none; }
+.lecun-note { margin-top: 10px; font-weight: 700; font-size: 1.1em; color: #F28C28 !important; }
+.card { transition: box-shadow .35s, border-color .35s, background .35s; }
+.card:has(.reveal-step.shown) { border-color: #F28C28; box-shadow: 0 0 0 3px rgba(242,140,40,0.55), 0 0 22px rgba(242,140,40,0.35); background: var(--amber-soft); }
+
+/* ===== GLOSSARY DRAWER ===== */
+#glossary { position: fixed; inset: 0; z-index: 200; display: none; }
+#glossary.open { display: block; }
+#glossary .g-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.35); }
+#glossary .g-panel {
+  position: absolute; top: 0; right: 0; bottom: 0;
+  width: min(440px, 92vw);
+  background: var(--bg); border-left: 1px solid var(--border-bright);
+  box-shadow: -8px 0 30px rgba(0,0,0,0.18);
+  display: flex; flex-direction: column;
+  font-family: var(--font-sans); color: var(--text);
+}
+#glossary .g-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 18px 8px; font-family: var(--font-mono);
+}
+#glossary .g-head h2 { font-size: 14px; font-weight: 700; color: var(--amber); margin: 0; letter-spacing: .04em; text-transform: uppercase; }
+#glossary .g-close {
+  background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--text-dim);
+  font-size: 14px; line-height: 1; padding: 3px 8px; cursor: pointer;
+}
+#glossary .g-close:hover { border-color: var(--amber); color: var(--text); }
+#glossary #g-search {
+  margin: 0 18px 10px; padding: 8px 10px; font: 13px var(--font-sans);
+  background: var(--bg-card); color: var(--text);
+  border: 1px solid var(--border); border-radius: 6px; outline: none;
+}
+#glossary #g-search:focus { border-color: var(--amber); }
+#glossary .g-list { overflow-y: auto; padding: 0 18px 24px; margin: 0; }
+#glossary .g-item { padding: 11px 0; border-top: 1px solid var(--rule); }
+#glossary dt { font-weight: 700; font-size: 14px; color: var(--text); }
+#glossary dd { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--text-dim); }
+#glossary .g-goto {
+  display: inline-block; margin-top: 5px; font: 11px var(--font-mono); color: var(--blue);
+  background: none; border: none; padding: 0; cursor: pointer; text-decoration: underline;
+}
+#glossary .g-empty { display: none; padding: 16px 0; color: var(--text-muted); font-size: 13px; }
+html.presenter-mode #glossary, html.presenter-mode #glossary-btn,
+html.in-iframe #glossary, html.in-iframe #glossary-btn { display: none !important; }
+
+/* ===== MOBILE MODE (html.mobile set by JS: narrow screens + phones in landscape) =====
+   Desktop is untouched: every rule below is scoped to html.mobile. */
+#mobile-nav { display: none; }
+html.mobile #topbar { padding: 0 10px; }
+html.mobile #topbar .right-tools { gap: 6px; }
+html.mobile #topbar .brand { gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; }
+html.mobile #topbar .brand > span:nth-child(2),
+html.mobile #topbar .brand > .sep { display: none; }
+html.mobile #topbar .section-marker { overflow: hidden; text-overflow: ellipsis; }
+html.mobile #blog-link,
+html.mobile #presenter-btn,
+html.mobile #nav-hint,
+html.mobile .mknn-topbar { display: none !important; }
+html.mobile #theme-toggle, html.mobile #glossary-btn, html.mobile #lang-toggle, html.mobile #mode-toggle {
+  font-size: 15px; padding: 2px 7px; line-height: 1.2;
+}
+html.mobile .slide { padding-bottom: calc(64px / var(--z)); }
+html.mobile .slide.active::after { bottom: 62px; }
+html.mobile .mknn-stage-wrap { --box: min(calc(var(--vh) * var(--z) * 100 - 112px), 96vw); }
+html.mobile #mobile-nav {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 100;
+  height: calc(52px + env(safe-area-inset-bottom, 0px));
+  padding: 0 10px env(safe-area-inset-bottom, 0px);
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid var(--border);
+  font-family: var(--font-mono);
+}
+#mobile-nav button {
+  font: 600 14px/1 var(--font-mono);
+  color: var(--text);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  min-width: 44px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#mobile-nav button:active { border-color: var(--amber); }
+#mobile-nav .mn-mid { display: flex; align-items: center; gap: 8px; }
+#mobile-nav .mn-pos { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+#mobile-nav #mn-replay[hidden] { display: none; }
+html.in-iframe #mobile-nav, html.presenter-mode #mobile-nav { display: none !important; }
+
+/* ===== PER-SLIDE QR CODE (desktop): links to the current slide on the blog ===== */
+#slide-qr {
+  display: none;
+  position: fixed; top: 46px; right: 14px; z-index: 95;
+  width: calc(150px * var(--z)); height: calc(150px * var(--z)); padding: 4px;
+  background: #fff; border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: var(--shadow-card);
+  cursor: zoom-in;
+}
+#slide-qr.ready { display: block; }
+#slide-qr svg, #qr-overlay .qr-big svg { width: 100%; height: 100%; display: block; }
+#qr-overlay {
+  position: fixed; inset: 0; z-index: 210;
+  display: none; align-items: center; justify-content: center;
+  background: rgba(0,0,0,0.45);
+  cursor: zoom-out;
+}
+#qr-overlay.open { display: flex; }
+#qr-overlay .qr-card {
+  background: #fff; border-radius: 16px;
+  padding: 22px 22px 14px; text-align: center;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+}
+#qr-overlay .qr-big { width: min(62vh, 80vw); height: min(62vh, 80vw); }
+#qr-overlay .qr-cap { margin-top: 10px; font: 600 14px var(--font-mono); color: #222220; }
+html.mobile #slide-qr, html.mobile #qr-overlay,
+html.in-iframe #slide-qr, html.in-iframe #qr-overlay,
+html.presenter-mode #slide-qr, html.presenter-mode #qr-overlay { display: none !important; }
+/* template additions (the only deviations from the original CSS) */
+#lang-toggle[hidden] { display: none !important; }
+.fig-cap b, .fig-cap strong { color: #222220; }   /* caption sits on a white frame in BOTH themes */
+
+.prl-table + .jump-lead { margin-top: 16px; } h2 sub { font-size: .6em; }
+.prl-math { font-size: 23px; line-height: 1.55; text-align: left; } .prl-math .dim { opacity: .7; font-size: .85em; }
+.prl-table { width: 100%; font-size: 15.5px; } .prl-table td { vertical-align: top; } .prl-ex td { font-size: 17px; line-height: 1.4; padding-top: 12px; padding-bottom: 12px; }
+.prl-refs li { font-size: 17px; line-height: 1.35; } .prl-refs span { opacity: .75; font-size: .88em; }
+.jump-bullets li { font-size: clamp(17px, 1.45vw, 21px); line-height: 1.45; }
+.jump-bullets { gap: 10px; }
+.slide:has(.prl-walk) { justify-content: flex-start; padding-top: 58px; }   /* every animation frame sits at the same height */
+h2 sub { line-height: 0; } .slide:has(.prl-walk) > h2 { height: 50px; line-height: 50px; margin: 4px 0 12px; white-space: nowrap; }
+h2 .us { display: none; }   /* only the slide menu shows G_jump */
+.prl-algo { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); border: 1px solid var(--line, #D9D9D1); border-radius: 10px; overflow: hidden; margin-bottom: 14px; font-size: 16px; line-height: 1.35; }
+.prl-algo > div { padding: 6px 14px; } .al-c { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 14.5px; font-weight: 500; } .al-p { opacity: .85; } .al-h { grid-column: 1 / -1; font-weight: 700; background: rgba(31,127,58,.12); } .prl-algo sub { font-size: .75em; line-height: 0; }
+.prl-walk { display: grid; grid-template-columns: 296px minmax(0, 1fr); gap: 22px; align-items: stretch; margin-bottom: 6px; }
+.prl-idea { display: flex; flex-direction: column; justify-content: center; gap: 11px; } .prl-idea p { margin: 0; font-size: 16.5px; line-height: 1.45; max-width: none; } .prl-idea sub, .prl-lead sub, .jump-lead sub, .prl-table sub { font-size: .72em; }
+.prl-eq { display: block; padding: 9px 10px; border-left: 3px solid var(--green, #1F7F3A); background: rgba(31,127,58,.08); border-radius: 6px; font-size: 14.5px; line-height: 1.7; font-weight: 600; } .prl-eq sup { font-size: .75em; }
+.prl-walk .fig-frame { margin: 0; padding: 6px 8px; }
+.prl-walk iframe.deck-anim { height: min(calc(var(--vh) * 68), 556px) !important; }
+.prl-lead { font-size: 18.5px; line-height: 1.5; margin: 0 0 14px; max-width: none; }
+.prl-roomy { font-size: 16.5px; } .prl-roomy td { padding-top: 10px; padding-bottom: 10px; line-height: 1.38; } .prl-table .dim { opacity: .7; font-size: .88em; }
+.prl-steps { list-style: none; margin: 14px 0 12px; padding: 0; display: grid; gap: 9px; } .prl-steps li { display: grid; grid-template-columns: 170px 1fr 230px; gap: 18px; align-items: baseline; font-size: 17.5px; line-height: 1.4; } .prl-piece { font-weight: 700; } .prl-ex-val { font-weight: 600; color: #A85B22; } html[data-theme="dark"] .prl-ex-val { color: #E3A36F; }
+@media (max-width: 900px) { .prl-walk { grid-template-columns: 1fr; } .prl-steps li { grid-template-columns: 1fr; gap: 2px; } .prl-eq { white-space: normal; } }
+.jump-lead { max-width: none !important; margin: 0; font-size: clamp(17px, 1.45vw, 21px); }
+</style>
+</head>
+<body>
+
+<!-- Fixed Top Chrome -->
+<header id="topbar">
+  <div class="brand">
+    <span class="dot"></span>
+    <span>ML paper explainers</span>
+    <span class="sep">·</span>
+    <span class="section-marker"><span class="num">00</span> setup</span>
+  </div>
+  <div class="right-tools">
+    <a id="blog-link" href="../" title="Back">← Back</a>
+    <button id="glossary-btn" title="Open glossary (G)">📖 Glossary (G)</button>
+    <button id="presenter-btn" title="Open synced Presenter Notes window (N)">🎤 Notes (N)</button>
+    <button id="parts-toggle" title="Show all parts of each slide at once (P)" hidden>🧩 Parts (P)</button>
+    <button id="mode-toggle" title="Switch Talk / Full mode (M)">🎯 Talk (M)</button>
+    <button id="lang-toggle" title="Switch language EN / PL (L)">🇵🇱 PL</button>
+    <button id="theme-toggle" title="Toggle Light / Dark theme (T)">🌙 Dark</button>
+    <span class="counter"><span class="cur">01</span> / --</span>
+  </div>
+</header>
+<div id="progress" style="width: 0%;"></div>
+<nav id="mobile-nav" aria-label="Slide navigation">
+  <button id="mn-prev" aria-label="Previous">◀</button>
+  <div class="mn-mid">
+    <button id="mn-replay" aria-label="Replay step" hidden>↻</button>
+    <span class="mn-pos" id="mn-pos"></span>
+  </div>
+  <button id="mn-next" aria-label="Next">▶</button>
+</nav>
+<button id="slide-qr" title="Scan to open this slide on your phone (Q to enlarge)" aria-label="QR code linking to this slide"></button>
+<div id="qr-overlay" role="dialog" aria-label="QR code for this slide"><div class="qr-card"><div class="qr-big"></div><div class="qr-cap"></div></div></div>
+<div data-i18n="s1" id="nav-hint"><kbd>←</kbd> <kbd>→</kbd> navigate · <kbd>M</kbd> mode · <kbd>T</kbd> theme · <kbd>N</kbd> speaker notes · <kbd>G</kbd> glossary · <kbd>S</kbd> slides</div>
+
+<div id="glossary">
+  <div class="g-backdrop"></div>
+  <div class="g-panel" role="dialog" aria-label="Glossary">
+    <div class="g-head"><h2 data-i18n="s2">Glossary</h2><button class="g-close" title="Close (Esc)">✕</button></div>
+    <input id="g-search" type="search" placeholder="Search terms…" autocomplete="off">
+    <dl class="g-list">
+    <div class="g-item"><dt>Privileged information (<code>c</code>)</dt><dd>Something available only during training, such as the gold answer, a reference solution, unit tests or the relevant documents. The student never sees it at test time.</dd><button class="g-goto" data-goto="slide-jump">→ see slide</button></div>
+    <div class="g-item"><dt>Jump</dt><dd>How much less likely a token is than the student's own favorite token at that point, as a log ratio. A teacher token the student would almost never write is a big jump.</dd><button class="g-goto" data-goto="slide-jump">→ see slide</button></div>
+    <div class="g-item"><dt>Nat</dt><dd>The unit of a natural-log ratio. 0.7 nats is 2&times; less likely, 2.3 nats is 10&times;, 4.6 nats is 100&times;.</dd><button class="g-goto" data-goto="slide-jump">→ see slide</button></div>
+    <div class="g-item"><dt>Surprisal</dt><dd>&minus;log of the probability the student gives a token: 0 for a certain token, 4.6 nats for a 1-in-100 token.</dd><button class="g-goto" data-goto="slide-jump">&rarr; see slide</button></div>
+    <div class="g-item"><dt>Leak</dt><dd>A teacher token that only makes sense because the teacher saw the privileged information, such as citing a reference score the student cannot see.</dd><button class="g-goto" data-goto="slide-leak">&rarr; see slide</button></div>
+    <div class="g-item"><dt>OPSD</dt><dd>On-policy self-distillation: the student writes rollouts without the answer and a copy of the model that sees the answer grades each token.</dd><button class="g-goto" data-goto="slide-opsd">&rarr; see slide</button></div>
+    <div class="g-item"><dt>Pedagogical Thinking</dt><dd>The teacher reasons in a private block first, then writes the demonstration. Only the demonstration is scored and shown to the student.</dd><button class="g-goto" data-goto="slide-think">&rarr; see slide</button></div>
+    <div class="g-item"><dt>G<sub>jump</sub> and &beta;</dt><dd>Reachability score that focuses on the largest jumps in a rollout. &beta; sets how strongly the worst token dominates.</dd><button class="g-goto" data-goto="slide-gjump">&rarr; see slide</button></div>
+    <div class="g-item"><dt>G<sub>leak</sub></dt><dd>Reachability score that finds the 10-token window where seeing the answer makes the text most predictable.</dd><button class="g-goto" data-goto="slide-gleak">&rarr; see slide</button></div>
+    <div class="g-item"><dt>Surprisal gating</dt><dd>During imitation, tokens the student finds very unlikely get a weight near zero in the loss.</dd><button class="g-goto" data-goto="slide-gate">&rarr; see slide</button></div>
+    <div class="g-item"><dt>GRPO</dt><dd>A policy-gradient method that samples a group of rollouts per prompt and rewards each one relative to the group average.</dd><button class="g-goto" data-goto="slide-stall">&rarr; see slide</button></div>
+    <div data-i18n="s32" class="g-empty">No matching terms.</div>
+    </dl>
+  </div>
+</div>
+
+<!-- Presenter View (activated with ?presenter=1 or N key) -->
+<div id="presenter-view">
+  <div class="pv-header">
+    <div class="pv-counter"><span class="cur">01</span> / --</div>
+    <div class="pv-title">Loading…</div>
+    <div class="pv-section"><span class="num">00</span> setup</div>
+  </div>
+  <div class="pv-notes"></div>
+  <div class="pv-footer">
+    <div class="pv-next">NEXT → <b>—</b></div>
+    <div class="pv-clock"><span class="lab">Elapsed</span><span class="val elapsed">00:00</span></div>
+    <div class="pv-clock"><span class="lab">Clock</span><span class="val time">--:--</span></div>
+  </div>
+</div>
+
+<!-- =====================================================================
+     SLIDE DECK — each <section class="slide" data-section="..."> is one slide.
+     data-section must be one of the keys of UI.en.sections in the script below.
+     The first slide carries class="active". Keep <aside class="notes"> as the LAST child of a slide.
+===================================================================== -->
+<main class="deck">
+<section class="slide active" data-section="setup" data-qr>
+  <div class="title-grid solo">
+    <div>
+      <h1 class="anim d1">Pedagogical RL<br><span class="c-green">Teaching models to teach themselves</span></h1>
+      <p class="prl-lead anim d2" style="max-width: 860px; margin: 22px 0 20px;">Some problems are so hard that a model never gets them right, and so never learns from trying. This paper lets the model see the answer, but only to practice explaining it, then learns from the explanations it could have written itself.</p>
+      <div class="pill-row anim d3">
+        <span class="pill green">Chakraborty, Ziems et al. (2026)</span>
+        <span class="pill blue">Explainer draft</span>
+      </div>
+    </div>
+  </div>
+  <aside class="notes">
+    <h4>Opening hook</h4>
+    <p>When a model cannot solve a problem even once, RL has nothing to learn from. The paper asks whether the answer key, normally used only for grading, can be used to find rollouts worth learning from.</p>
+  </aside>
+</section>
+
+
+<section class="slide" data-section="setup" id="slide-setting">
+  <div class="kicker green anim">The setting</div>
+  <h2 class="anim d1">Learning by trial and error, <span class="c-green">with an answer key on the side</span></h2>
+  <p class="prl-lead anim d1">Language models improve at reasoning largely through reinforcement learning (RL): the model attempts a problem, a checker grades the attempt, and attempts that score well are made more likely. Every training problem also comes with some kind of answer key. Usually it is used only for grading.</p>
+<table class="mini-table prl-table prl-roomy anim d1"><tr><th>Term</th><th>What it means</th><th>In this deck’s running example</th></tr><tr><td><b>Problem</b> (x)</td><td>What the model is asked.</td><td>“My flight leaves SFO at 9 pm and lands in Boston at 5 am. How long is the flight?”</td></tr><tr><td><b>Rollout</b> (&tau;)</td><td>One complete attempt, written token by token (a token is roughly a word): the reasoning and the final answer.</td><td>“9 pm to 5 am is 8 hours on the clock. But Boston is 3 hours ahead … so 5 hours.”</td></tr><tr><td><b>Checker</b> (R)</td><td>Grades a finished rollout. R = 1 if correct, 0 if not.</td><td>Is the final answer 5 hours?</td></tr><tr><td><b>Privileged information</b> (c)</td><td>The answer key: anything known during training that the model will not have when it is used.</td><td>“5 hours”</td></tr><tr><td><b>Student</b></td><td>The model we want to improve. It only ever sees the problem.</td><td>Tends to answer “8 hours”, forgetting the time zones.</td></tr></table>
+  <p class="lead jump-lead anim d2"><b>The paper’s question: could the model use the answer key to <span class="c-green">find</span> good attempts, and not just to grade them?</b></p>
+  <aside class="notes">
+    <h4>What to say</h4><ul><li>The answer key takes different forms: a final answer, a reference solution, a reference score, a set of documents. The evidence section lists what it is for each task.</li><li>The flight example is the paper’s own (Fig. 2).</li></ul>
+    <h4>Critical notes</h4><ul><li>The setting assumes a checker and an answer key for every training problem. That covers math and code well, and open-ended writing poorly.</li></ul>
+  </aside>
+</section>
+
+<section class="slide" data-section="setup" id="slide-overview">
+  <div class="kicker green anim">The idea in one minute</div>
+  <h2 class="anim d1">Use the answer to <span class="c-green">write examples worth learning from</span></h2>
+  <div class="prl-walk anim d1">
+    <div class="prl-idea"><p><b>The target.</b> The paper calls a solution <b>pedagogical</b> if it is <b>correct</b> and also <b>reachable</b>: the student could plausibly write each step itself, given the steps before it.</p><p><b>The insight.</b> A model can often take every step of a solution, yet almost never string them all together. Trial and error waits for that lucky run.</p><p><b>The method.</b> Pedagogical RL (PRL) goes looking for it, using a second copy of the model that is allowed to see the answer.</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-overview" data-anim-id="overview" data-anim-total="4" src="assets/anim-overview.html?v=8d28cf9c&amp;pause&amp;id=overview" title="Overview of Pedagogical RL"></iframe></div>
+  </div>
+  <p class="lead jump-lead anim d2"><b>Instead of hoping the student stumbles on a good solution, train a teacher to write one the student could have written.</b></p>
+  <aside class="notes">
+    <h4>What to say</h4><ul><li>Four beats: stall, teacher with the answer, two traps, correct-times-reachable. The next slides take the traps one at a time.</li><li>Privileged information c: gold answer (math), reference solution (code), reference score (regression), reference product (molecules), gold documents (agentic search).</li></ul>
+    <h4>Critical notes</h4><ul><li>The headline gains (10&ndash;40% on regression, coding and math; 170&ndash;200% on molecules and agentic search) are relative to the better of GRPO and OPSD, on tasks chosen to be hard for these models. Absolute numbers on molecules and BC+ are small.</li><li>Rollout counts include teacher RL, teacher generations and student RL, but equal rollouts are not equal tokens or wall-clock time; the paper says so.</li><li>I found no independent replication of the LLM results and no official code. An unaffiliated blog rebuilt the maze and got the same ranking of rewards (see the last slides).</li></ul>
+  </aside>
+</section>
+
+<section class="slide" data-section="pitfalls" id="slide-pitfalls">
+  <div class="kicker red anim">Section 1 &middot; Pitfalls</div>
+  <h2 class="anim d1">Why not just <span class="c-red">show the model the answer?</span></h2>
+  <p class="prl-lead anim d1">We want a supply of solutions that are <b>correct</b> and <b>reachable</b>, meaning the student could plausibly have written every step. There are several natural ways to get them, and each one breaks in its own way. This section goes through five. Each failure tells us one thing the final method has to do.</p>
+<table class="mini-table prl-table prl-roomy anim d1"><tr><th></th><th>What you might try</th><th>What goes wrong</th><th>So the method must …</th></tr><tr><td><b>1</b></td><td>Let the student keep trying (ordinary RL)</td><td>On hard problems it never succeeds, so there is nothing to reinforce</td><td>use the answer to find successes</td></tr><tr><td><b>2</b></td><td>Let a teacher that sees the answer write the solution</td><td>It <b>jumps</b> to the answer and skips the reasoning</td><td>score every step for whether the student could take it</td></tr><tr><td><b>3</b></td><td>Accept any step that does not surprise the student</td><td>Some unsurprising steps still <b>leak</b> from the answer key</td><td>check whether knowing the answer made a step likely</td></tr><tr><td><b>4</b></td><td>Have the student imitate whatever the teacher writes</td><td>It learns to talk about an answer key that is not there</td><td>train the teacher first, on more than correctness</td></tr><tr><td><b>5</b></td><td>Let the student write and the teacher only comment</td><td>Feedback stays on the student’s own failing path</td><td>have the teacher write the whole path</td></tr></table>
+  <p class="lead jump-lead anim d2"><b>Put the right-hand column together and you have the paper’s method.</b></p>
+  <aside class="notes">
+    <h4>What to say</h4><ul><li>This is the map for the next five slides. Come back to the last column when the method starts.</li><li>Pitfalls 1 to 3 are argued directly in the paper. Pitfall 4 is Fig. 6 and Sec. 3.3; pitfall 5 is the OPSD baseline and Appendix E.</li></ul>
+    <h4>Critical notes</h4><ul><li>Grouping these as five pitfalls is my arrangement. The paper presents them across the introduction, Section 2, Section 3 and Appendix E.</li></ul>
+  </aside>
+</section>
+
+<section class="slide" data-section="pitfalls" id="slide-stall">
+  <div class="kicker red anim">Pitfall 1 &middot; Waiting for success</div>
+  <h2 class="anim d1">If the student never succeeds, <span class="c-red">RL has nothing to learn from</span></h2>
+  <div class="prl-walk anim d1">
+    <div class="prl-idea"><p><b>What you would try first.</b> Ordinary reinforcement learning. The student attempts a problem several times, each attempt is graded, and the better-than-average attempts are made more likely. The version shown is <b>GRPO</b>, the paper’s main baseline.</p><p><b>Why it breaks.</b> This is <b>on-policy</b> learning: the model learns only from its own attempts. If none of them works, there is no better-than-average attempt to copy.</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-stall" data-anim-id="stall" data-anim-total="4" src="assets/anim-stall.html?v=ff5103ca&amp;pause&amp;id=stall" title="The on-policy stall: no successes means no gradient"></iframe></div>
+  </div>
+  <p class="lead jump-lead anim d2"><b>Lesson 1: do not wait for the student to succeed. Use the answer to find a success.</b></p>
+  <aside class="notes">
+    <h4>What to say</h4><ul><li>The 1-in-500 rate is my choice: 0.998^8 = 0.984. The paper&rsquo;s own example (Appendix C.3) uses 1 in 100, where eight attempts all fail 92% of the time. GRPO advantage = reward minus group mean, so an all-zero group gives zero for every rollout.</li><li>Paper: on BC+ GRPO stays below 10% recall over 32K rollouts; PRL exceeds 20% within 18K.</li></ul>
+    <h4>Critical notes</h4><ul><li>The paper selects training prompts the model fails (e.g. 8 of 8 samples for coding), so the stall is partly baked into the benchmark design; GRPO variants with dynamic sampling or larger groups are not compared on matched compute as far as I can tell.</li><li>Rollouts are the unit of comparison. Teacher rollouts carry private thinking and need a student scoring pass, so cost per rollout differs.</li></ul>
+  </aside>
+</section>
+
+<section class="slide" data-section="pitfalls" id="slide-jump">
+  <div class="kicker red anim">Pitfall 2 &middot; Jumps</div>
+  <h2 class="anim d1">A teacher that knows the answer <span class="c-red">skips the reasoning</span></h2>
+  <div class="prl-walk anim d1">
+    <div class="prl-idea"><p><b>Next idea.</b> Let a teacher that sees the answer write the solution. It will nearly always be correct.</p><p><b>The catch.</b> Knowing the answer, it can skip the reasoning. We need a number for “could the student have written this?”</p><p><b>How to get one.</b> Language models assign a probability to every next token (roughly, a word). So we show the teacher’s text to the student and ask how likely it finds each token.</p><p>The three solutions here are all correct. They differ only in how reachable they are.</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-jump" data-anim-id="jump" data-anim-total="8" src="assets/anim-pitfall-jump.html?v=1d88af5f&amp;pause&amp;id=jump" title="Three correct solutions, token by token"></iframe></div>
+  </div>
+  <p class="lead jump-lead anim d2"><b>Lesson 2: score every step, and never let many easy steps hide one impossible step.</b></p>
+  <aside class="notes">
+    <h4>What to say</h4>
+    <ul>
+      <li>Step through A, B, C: same correct answer, different reachability. The jump is the token where the student&rsquo;s chance collapses relative to its favorite.</li>
+      <li>The paper&rsquo;s own argument for spreading: if the student solves a problem 1% of the time, revealing a correct solution must raise its chance a hundredfold, in one step or in many. The teacher cannot remove that surprise, only decide how abruptly it arrives.</li>
+      <li>The paper&rsquo;s version of &ldquo;multiply&rdquo;: replacing one 1-in-100 step with ten 1-in-2 steps makes the text about ten times less likely, though each step is fifty times easier. And following the 1-in-100 step with nine free ones beats those ten steps on average surprise.</li>
+      <li>nats: the log of the ratio. 0.7 = 2&times;, 2.3 = 10&times;, 4.6 = 100&times;.</li>
+      <li>Average surprise per token (nats): A 0.76, B 0.50, C 0.36; average jump: A 0.59, B 0.17, C 0.06. A padded with 100 filler tokens (p = 0.97) drops to 0.08 surprise and 0.04 jump, below C on both. (The paper only discusses averaging surprisal; averaging the jump is my extension.) Whole-text odds: about 1 in 200, 96,000 and 140,000.</li>
+    </ul>
+    <h4>Critical notes</h4>
+    <ul>
+      <li>The paper&rsquo;s Fig. 2 scores are schematic; the probabilities here are made up, chosen so the later G_jump slide can reproduce 0.1 / 0.4 / 0.9.</li>
+      <li>G_jump compares with the student&rsquo;s single top token. A teacher token that ties the favorite scores no jump even if it leaks the answer, which is why the paper adds a second score (pitfall 3).</li>
+      <li>The score depends on one frozen student snapshot and one tokenization; the paper does not study how sensitive it is to either.</li>
+      <li>Length: neither total probability nor average surprise per token solves this. Appendix E also shows that padding dilutes even the smooth max unless &beta; is large.</li>
+    </ul>
+  </aside>
+</section>
+
+<section class="slide" data-section="pitfalls" id="slide-leak">
+  <div class="kicker red anim">Pitfall 3 &middot; Leaks</div>
+  <h2 class="anim d1">The teacher <span class="c-red">uses facts the student cannot see</span></h2>
+  <div class="prl-walk anim d1">
+    <div class="prl-idea"><p><b>A second way to cheat.</b> Besides skipping steps, the teacher can use facts the student cannot see. This is a <b>leak</b>.</p><p><b>The example.</b> One of the paper’s tasks is grading: read someone’s flawed math solution and score it from 0 to 10. The teacher is told the reference score, 3.3, and should show how to arrive at it. Instead, it quotes it.</p><p>Some leaks are easy to spot because they surprise the student. Step 3 shows one that is not.</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-leak" data-anim-id="leak" data-anim-total="4" src="assets/anim-leak.html?v=6827f060&amp;pause&amp;id=leak" title="Leaks: the answer shows up as a few surprising tokens"></iframe></div>
+  </div>
+  <p class="lead jump-lead anim d2"><b>Lesson 3: also ask whether knowing the answer is what made a step likely.</b></p>
+  <aside class="notes">
+    <h4>What to say</h4><ul><li>Fig. 3: surprisal over 199 tokens of a privileged teacher; tokens citing the reference score reach 8&ndash;15 nats, mean 0.96. Token values in this animation are made up to match that shape.</li><li>Leak score (preview): window of k tokens where conditioning on c raises the student&rsquo;s log-probability the most.</li></ul>
+    <h4>Critical notes</h4><ul><li>Fig. 3 is one example from one task; the paper does not report how often spikes occur across tasks or how the spike rate relates to final performance.</li><li>The leak check compares against the student with c in its prompt, which assumes the student can use c at all. For a model that ignores context, leaks could go undetected.</li><li>The leak-rate metric reported in tables is a regex for phrases like &ldquo;reference score&rdquo;; it misses leaks that are phrased differently.</li></ul>
+  </aside>
+</section>
+
+<section class="slide" data-section="pitfalls" id="slide-halluc">
+  <div class="kicker red anim">Pitfall 4 &middot; Imitating an untrained teacher</div>
+  <h2 class="anim d1">The student learns to <span class="c-red">pretend it has an answer key</span></h2>
+  <div class="prl-walk anim d1">
+    <div class="prl-idea"><p><b>Does cheating do real harm?</b> Suppose we ignore these problems and let the student imitate whatever correct solutions an <b>untrained</b> teacher writes.</p><p><b>Imitate</b> here means supervised fine-tuning (<b>SFT</b>): the student sees only the problem and is trained to reproduce the teacher’s text.</p><p>It picks up the teacher’s habits along with its knowledge, including the habit of consulting an answer key.</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-halluc" data-anim-id="halluc" data-anim-total="6" src="assets/anim-halluc.html?v=e2f89b64&amp;pause&amp;id=halluc" title="Hallucinated privileged information"></iframe></div>
+  </div>
+  <p class="lead jump-lead anim d2"><b>Lesson 4: fix the teacher before the student imitates it, and do not trust correctness alone.</b></p>
+  <aside class="notes">
+    <h4>What to say</h4><ul><li>Fig. 6 (code): students SFT&rsquo;d on an untrained teacher re-read a &ldquo;provided solution&rdquo; that is absent; both programs pass all tests.</li><li>Leak rates (Sec. 3.3): math 60% &rarr; 3%, molecules 66% &rarr; 0 with PRL. BC+: 56% early answers vs 4.2%; Fig. 12 recall 0.08 vs 0.42.</li></ul>
+    <h4>Critical notes</h4><ul><li>The BC+ comparison is confounded: the teacher with Pedagogical Thinking was also penalized for answering before any search result. The paper says so.</li><li>The leak rate is a regex heuristic and was not measured on every task (a dash in the tables).</li><li>Whether hallucinated references are harmful in themselves, or only a symptom of lower reachability, is not isolated: the correct programs still pass.</li></ul>
+  </aside>
+</section>
+
+<section class="slide" data-section="pitfalls" id="slide-opsd">
+  <div class="kicker red anim">Pitfall 5 &middot; Only commenting</div>
+  <h2 class="anim d1">Commenting on the student’s path <span class="c-red">cannot show it a better one</span></h2>
+  <div class="prl-walk anim d1">
+    <div class="prl-idea"><p><b>What if the roles are reversed?</b> Let the student write, and let the teacher only comment.</p><p>This is <b>on-policy self-distillation</b> (<b>OPSD</b>), a popular recent method and the paper’s second main baseline. The student attempts the problem without the answer. A copy that sees the answer then says, token by token, what it would have written.</p><p>The text is the student’s own, so nothing is out of reach. But the feedback is tied to wherever the student happened to go.</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-opsd" data-anim-id="opsd" data-anim-total="3" src="assets/anim-opsd.html?v=6bbb688c&amp;pause&amp;id=opsd" title="Why on-policy self-distillation falls short"></iframe></div>
+  </div>
+  <p class="lead jump-lead anim d2"><b>Lesson 5: let the teacher write the whole path, and let the student judge it.</b></p>
+  <aside class="notes">
+    <h4>What to say</h4><ul><li>Fig. 9 (Appendix E): Qwen3-4B-Thinking-2507 with the answer; accuracy 100% from scratch, 68% after 100 prefix tokens, 52% after 8K. Bars in the animation are 100, 68, 62, 60, 64, 54, 52 for prefixes 0, 100, 200, 500, 2K, 4K, 8K as read from the figure.</li></ul>
+    <h4>Critical notes</h4><ul><li>The diagnostic is one model on one hard math set; it shows the teacher degrades on student prefixes, not that OPSD&rsquo;s training signal is therefore wrong.</li><li>The word-level token strip is a made-up example of the structure, not a trace.</li><li>Collapse of OPSD on BC+ (Fig. 1c) is stated but not decomposed into causes.</li></ul>
+  </aside>
+</section>
+
+<section class="slide" data-section="method" id="slide-method">
+  <div class="kicker green anim">Section 2 &middot; The method</div>
+  <h2 class="anim d1">Pedagogical RL: <span class="c-green">five parts, each answering a pitfall</span></h2>
+  <p class="prl-lead anim d1">There are two models, and they start out identical. The <b>student</b> sees only the problem. The <b>teacher</b> is a copy that also sees the answer. The teacher learns to write solutions the student can follow, and the student learns from those solutions. The next slides take the parts one at a time.</p>
+<table class="mini-table prl-table prl-roomy anim d1"><tr><th>Part</th><th>What it does</th><th>Answers</th></tr><tr><td><b>The loop</b></td><td>Train the teacher with RL, then let the student imitate it. The teacher writes; the student judges.</td><td>pitfalls 1, 4, 5</td></tr><tr><td><b>The reward, R &times; G</b></td><td>Pays the teacher only when a solution is correct (<b>R</b>) and reachable (<b>G</b>, a score from 0 to 1) at the same time.</td><td>pitfall 4</td></tr><tr><td><b>Two ways to measure G</b></td><td><b>G<sub>jump</sub></b> catches steps the student would not think of. <b>G<sub>leak</sub></b> catches steps that came from the answer key. Both are computed from the student’s own token probabilities.</td><td>pitfalls 2, 3</td></tr><tr><td><b>Pedagogical thinking</b></td><td>Gives the teacher a private scratchpad, so it can work backwards from the answer without spoiling the solution.</td><td>a side effect of the reward</td></tr><tr><td><b>Gated imitation</b></td><td>Trains the student on the teacher’s solutions with supervised fine-tuning (SFT), scaling down the gradient on steps it cannot follow yet.</td><td>leftover jumps</td></tr></table>
+  <p class="lead jump-lead anim d2"><b>In short: a teacher that sees the answer learns to explain, and is paid only for explanations its student could have written.</b></p>
+  <aside class="notes">
+    <h4>What to say</h4><ul><li>G is a placeholder on the first two method slides. The G_jump and G_leak slides give the two actual formulas.</li><li>Notation in the paper: &pi;_S is the student, &pi;_T the teacher, h the private thinking, &tau; the solution shown to the student.</li></ul>
+    <h4>Critical notes</h4><ul><li>Not every task uses every part. The set-ups slide in the evidence section shows which run used what.</li></ul>
+  </aside>
+</section>
+
+<section class="slide" data-section="method" id="slide-recipe">
+  <div class="kicker green anim">Method &middot; The loop</div>
+  <h2 class="anim d1">Train a teacher first, then <span class="c-green">let the student imitate it</span></h2>
+  <div class="prl-walk anim d1">
+    <div class="prl-idea"><p><b>The trade.</b> Learning to solve a hard problem from nothing is difficult. Learning to <i>explain</i> a solution whose answer you already know is much easier. PRL swaps the first problem for the second.</p><p><b>Step 1: train the teacher</b> with RL. The student is frozen and only gives scores.</p><p><b>Step 2: train the student</b> on the teacher’s correct solutions with ordinary supervised fine-tuning (<b>SFT</b>), seeing only the problem.</p><p>Optionally, repeat both steps with the improved student.</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-recipe" data-anim-id="recipe" data-anim-total="6" src="assets/anim-recipe.html?v=c6c807d2&amp;pause&amp;id=recipe" title="The Pedagogical RL training loop"></iframe></div>
+  </div>
+  <p class="lead jump-lead anim d2"><b>The teacher does the searching, with the answer in hand. The student only imitates what it could almost have written itself.</b></p>
+  <aside class="notes">
+    <h4>What to say</h4><ul><li>Two alternating steps. Step 1: teacher RL on R &times; G with the student frozen. Step 2: the student is fine-tuned on successful demonstrations (R &ge; &delta;) from x alone, optionally followed by ordinary RL.</li><li>The advantage is reward minus the group mean, as in GRPO. The two-phase loop is Algorithm 1 in the paper.</li></ul>
+    <h4>Critical notes</h4><ul><li>Algorithm 1 presents alternation as the method, but per Table 5 only molecule generation runs two phases. Regression, math and coding instead train students on demonstrations from successive teacher checkpoints, and search does one round of imitation followed by RL. Whether repeating phases helps is not ablated.</li><li>BrowseComp-Plus is the only task where student RL follows; how much that would add elsewhere is not reported.</li></ul>
+  </aside>
+</section>
+
+<section class="slide" data-section="method" id="slide-algorithm">
+  <div class="kicker green anim">Method &middot; The algorithm</div>
+  <h2 class="anim d1">Pedagogical RL, <span class="c-green">written out</span></h2>
+  <p class="prl-lead anim d1">This is the whole method (Algorithm 1 in the paper), with a plain reading of each line. The symbols: <b>x</b> is the problem, <b>c</b> its answer key, <b>&tau;</b> a solution, <b>h</b> the teacher’s private thinking, <b>&pi;<sub>T</sub></b> the teacher and <b>&pi;<sub>S</sub></b> the student. The next slides explain R &times; G, h and the gate.</p>
+<div class="prl-algo anim d1"><div class="al-c" style="padding-left:12px">&pi;<sub>T</sub> &larr; &pi;, &nbsp; &pi;<sub>S</sub> &larr; &pi;</div><div class="al-p">Teacher and student start as copies of the same model.</div><div class="al-h">Step 1: train the teacher with RL. The student is frozen.</div><div class="al-c" style="padding-left:34px">sample a problem (x, c)</div><div class="al-p">The teacher will see both x and c.</div><div class="al-c" style="padding-left:34px">sample n rollouts (h<sub>i</sub>, &tau;<sub>i</sub>) from &pi;<sub>T</sub>( &middot; | x, c)</div><div class="al-p">Each rollout is private thinking, then a solution.</div><div class="al-c" style="padding-left:34px">r<sub>i</sub> &larr; R(&tau;<sub>i</sub>) &times; G(&tau;<sub>i</sub>)</div><div class="al-p">One reward per rollout. G comes from the student’s probabilities.</div><div class="al-c" style="padding-left:34px">raise &Sigma;<sub>i</sub> (r<sub>i</sub> &minus; mean r) &middot; log &pi;<sub>T</sub>(h<sub>i</sub>, &tau;<sub>i</sub> | x, c)</div><div class="al-p">Policy gradient, as in GRPO. Every token of h and &tau; gets the same credit.</div><div class="al-c" style="padding-left:34px">repeat for K updates</div><div class="al-p">For example, K = 150 on the search task.</div><div class="al-h">Step 2: train the student with supervised fine-tuning (SFT).</div><div class="al-c" style="padding-left:34px">D &larr; all pairs (x, &tau;) with a correct &tau;</div><div class="al-p">Build the training set. Both c and h are dropped.</div><div class="al-c" style="padding-left:34px">fine-tune &pi;<sub>S</sub> on D to write &tau; given x</div><div class="al-p">SFT, with the gate from the end of this section.</div><div class="al-c" style="padding-left:34px"><i>optional:</i> ordinary RL on &pi;<sub>S</sub> with reward R</div><div class="al-p">Done only for the search task.</div><div class="al-c" style="padding-left:12px"><i>optional:</i> go back to Step 1 with the new student</div><div class="al-p">Done only for the molecule task.</div></div>
+  <p class="lead jump-lead anim d2"><b>G looks at every token, but only to compute one number per solution. The teacher is never told which token was the bad one.</b></p>
+  <aside class="notes">
+    <h4>What to say</h4><ul><li>Is the teacher trained like GRPO? Yes in outline: a group of rollouts per problem, reward minus the group mean, and one advantage applied to every token of the rollout, including the private thinking (Algorithm 1, line 7).</li><li>Success threshold: the paper keeps rollouts with R &ge; &delta;; for tasks graded 0 or 1 that simply means correct.</li></ul>
+    <h4>Critical notes</h4><ul><li>Algorithm 1 shows a plain mean-centered policy gradient. It does not say whether the usual GRPO extras (dividing by the standard deviation, ratio clipping) are used.</li><li>G is computed token by token, so a per-token penalty would be possible. The paper spreads the credit evenly instead and does not compare the two.</li><li>For grading, math and coding, students are trained on demonstrations from several points of teacher training rather than only the final teacher.</li></ul>
+  </aside>
+</section>
+
+<section class="slide" data-section="method" id="slide-product">
+  <div class="kicker green anim">Method &middot; The reward</div>
+  <h2 class="anim d1">Pay for correct <span class="c-green">and</span> reachable: <span class="c-green">multiply, don’t add</span></h2>
+  <div class="prl-walk anim d1">
+    <div class="prl-idea"><p><b>What should the teacher be paid for?</b> We want two things from the same solution: a correct answer (<b>R</b>, 0 or 1) and steps the student could follow (<b>G</b>, from 0 to 1). The next two slides show how G is computed; for now, treat it as a grade for reachability.</p><p><b>How to combine them?</b> The common choice is a weighted sum. The paper argues for a product.</p><p>The bars show four kinds of solution the teacher might write, and what each would earn.</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-product" data-anim-id="product" data-anim-total="4" src="assets/anim-product.html?v=6b38f783&amp;pause&amp;id=product" title="Why multiply correctness by reachability"></iframe></div>
+  </div>
+  <p class="lead jump-lead anim d2"><b>Key idea: a sum lets the teacher trade one goal for the other. A product makes it earn both in the same solution.</b></p>
+  <aside class="notes">
+    <h4>What to say</h4><ul><li>With a sum, a rollout can collect the reachability term without being correct. With a product, G only matters when R is non-zero.</li><li>The paper&rsquo;s own argument: two teachers equally accurate and equally reachable on average, one reachable when right and one when wrong. In expectation no weighted sum separates them; a product does.</li><li>It also gives a dense signal: when all teacher rollouts are correct, R alone gives every one the same reward.</li></ul>
+    <h4>Critical notes</h4><ul><li>The maze tests six additive weights, all 0% (Table 4 lists 1 and 1.5). That is a strong result in a toy world with a near-perfect shortcut.</li><li>On a language task there is one comparison: correctness minus an average-surprisal penalty reached 44.7% on MATH vs 48.6% for PRL (Llama-3.2-3B). The penalty was an average, the combination a difference, and the imitation step differed too, so three things changed at once. The authors point to the maze for the controlled version.</li><li>The search task subtracts an early-answer penalty, so its reward is partly additive after all.</li></ul>
+  </aside>
+</section>
+
+<section class="slide" data-section="method" id="slide-gjump">
+  <div class="kicker green anim">Method &middot; Measuring reachability, part 1</div>
+  <h2 class="anim d1">G<sub><span class="us">_</span>jump</sub>: an average that <span class="c-red">listens to the worst step</span></h2>
+  <div class="pane" data-label="building the formula">
+  <div class="prl-walk anim d1">
+    <div class="prl-idea"><p><b>G<sub>jump</sub></b> turns all the jumps in a solution into one reachability score, from 0 (out of reach) to 1.</p><p><b>Think of it as a modified average</b>, one that listens mostly to the worst token. A plain average lets easy tokens hide a bad one. Taking only the maximum goes too far: with two big jumps, fixing one would earn nothing.</p><p><span class="prl-eq">G<sub>jump</sub> =<br>exp[ −(λ/β) · log( (1/T) Σ e<sup>β·d<sub>t</sub></sup> ) ]</span></p><p>Two exponentials and a log. Read it from the inside out, in the five steps on the right. (T is the number of tokens.)</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-gbuild" data-anim-id="gbuild" data-anim-total="5" src="assets/anim-gbuild.html?v=134b255d&amp;pause&amp;id=gbuild" title="G_jump, token by token"></iframe></div>
+  </div>
+  <p class="lead jump-lead anim d2"><b>Key idea: stretch first, average second. Averaging first would bury the one step that matters.</b></p>
+  </div>
+  <div class="pane" data-label="watching it score">
+  <div class="prl-walk anim d1">
+    <div class="prl-idea"><p><b>Back to solutions A, B and C</b> from pitfall 2. Back then we could only say what a good score <i>should</i> give them: about 0.1, 0.4 and 0.9. Now we have G<sub>jump</sub>, so we can compute it, one token at a time.</p><p><b>Row 1, jump:</b> this token alone, in nats. Taller is worse.</p><p><b>Row 2, G<sub>jump</sub> so far:</b> the full formula from part 1, applied to all tokens up to this one, with β = 1 and λ = 1. Taller is better.</p><p>The last value is the solution’s score.</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-gjump" data-anim-id="gjump" data-anim-total="5" src="assets/anim-gjump.html?v=6f88105e&amp;pause&amp;id=gjump" title="G_jump, token by token"></iframe></div>
+  </div>
+  <p class="lead jump-lead anim d2"><b>β is the dial between “look at the average step” and “look at the worst step”.</b></p>
+  </div>
+
+  <aside class="notes">
+    <h4>What to say</h4><ul><li>The bottom row is the score of the prefix: what G_jump would be if the rollout stopped at that token. The paper computes it once, on the whole demonstration.</li><li>Paper settings for &beta;: 0.25 search, 0.5 coding, Llama math and instruct regression, 1 molecules, 1.5 Qwen math. The thinking-model regression runs use no G_jump at all.</li></ul>
+    <h4>Critical notes</h4><ul><li>Dilution matters because real rollouts are long. My arithmetic from Eq. 1: with &beta; = 0.25 (the search setting), a 4.1-nat jump in a 7-token answer still scores 0.40, and after 100 easy tokens 0.94.</li><li>Appendix E shows the penalty falling from 5.4 to 1.1 after 1,000 padding tokens at &beta; = 1. The remedy it illustrates, &beta; = 5, is not used in any experiment.</li><li>The molecule run drops tokens whose 4-gram already appeared, to reduce the effect of repetition on G_jump. That suggests repetition-style padding was a practical concern.</li><li>No &beta; sensitivity study is reported, although &beta; varies six-fold between tasks.</li></ul>
+  </aside>
+</section>
+
+<section class="slide" data-section="method" id="slide-gleak">
+  <div class="kicker green anim">Method &middot; Measuring reachability, part 2</div>
+  <h2 class="anim d1">G<sub><span class="us">_</span>leak</sub>: which steps <span class="c-red">came from the answer key?</span></h2>
+  <div class="pane" data-label="watching it score">
+  <div class="prl-walk anim d1">
+    <div class="prl-idea"><p><b>G<sub>leak</sub></b> is a second, separate reachability score. It looks for steps that seem natural but really came from the answer.</p><p><b>The test.</b> The student reads the teacher’s solution twice: once without the answer and once with it. If seeing the answer makes a token much less surprising, that token leaks.</p><p><b>The score.</b> A leak can spread over several words, so the paper averages it over every stretch of 10 tokens. The solution is judged by its <b>worst</b> stretch.</p><p>Example: the grading task, where the teacher has been told the score is 3.3.</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-gleak" data-anim-id="gleak" data-anim-total="5" src="assets/anim-gleak.html?v=9c6282e0&amp;pause&amp;id=gleak" title="G_leak, token by token"></iframe></div>
+  </div>
+  <p class="lead jump-lead anim d2"><b>G<sub>leak</sub> finds the ten-token stretch where knowing the answer helps most, and scores the whole solution by it.</b></p>
+  </div>
+  <div class="pane" data-label="the formula">
+<p class="prl-lead"><b>G<sub>leak</sub></b> asks one question: over the worst ten tokens in a row, how much more predictable does the solution become once the student sees the answer? The formula is read from the inside out, like the one for G<sub>jump</sub>. The numbers on the right are from the leaky solution in part 1.</p>
+    <div class="math-box prl-math">G<sub>leak</sub> = exp[ &minus;&gamma; &middot; clip( max<sub>windows</sub> (1/k) &Sigma; d<sub>t</sub><sup>leak</sup> ) ]</div>
+    <ol class="prl-steps"><li><span class="prl-piece">d<sub>t</sub><sup>leak</sup></span><span><b>Leak of one token.</b> Its surprise without the answer minus its surprise with it.</span><span class="prl-ex-val">“3.3”: 7.6 &minus; 0.1 = 7.5</span></li><li><span class="prl-piece">(1/k) &Sigma;</span><span><b>Average over a window</b> of k = 10 tokens, because one leak often covers several words.</span><span class="prl-ex-val">worst window: 1.58</span></li><li><span class="prl-piece">max</span><span><b>Take the worst window.</b> Clean text elsewhere cannot make up for it.</span><span class="prl-ex-val">1.58</span></li><li><span class="prl-piece">clip</span><span><b>Limit the value to 0&ndash;10</b>, so that one extreme window does not swamp the training signal.</span><span class="prl-ex-val">1.58</span></li><li><span class="prl-piece">exp(&minus;&gamma; &middot; &hellip;)</span><span><b>Turn it into a score.</b> No leak gives 1; more leak gives less. The paper uses &gamma; = 0.3.</span><span class="prl-ex-val">e<sup>&minus;0.47</sup> = 0.62</span></li></ol>
+    <p class="lead jump-lead"><b>Averaging happens only inside a ten-token window; across the solution, the worst window decides.</b></p>
+  </div>
+  <div class="pane" data-label="why two scores">
+<p class="prl-lead">We now have two reachability scores. <b>G<sub>jump</sub></b>, from the previous slide, asks “would the student have written this?” <b>G<sub>leak</sub></b>, from this one, asks “did this come from the answer key?” Why keep both? Because each misses cases the other catches.</p>
+    <table class="mini-table prl-table prl-roomy"><tr><th>The teacher writes …</th><th>Jump? (would surprise the student)</th><th>Leak? (explained by the answer)</th></tr><tr><td><b>A quoted reference score</b>: “the score given is 3.3”</td><td><b class="c-red">Yes.</b> The student would not write it</td><td><b class="c-red">Yes.</b> The answer key explains it</td></tr><tr><td><b>A brilliant trick</b>: an unexpected substitution that solves an integral</td><td><b class="c-red">Yes.</b> The student would not think of it</td><td>No. Even knowing the integral’s value, the student would not think of it</td></tr><tr><td><b>A lucky guess</b>: “Smith”, when Smith and Jones look equally likely</td><td>No. The student might have guessed it</td><td><b class="c-red">Yes.</b> The title page explains it</td></tr><tr><td><b>A free choice</b>: “author” rather than “writer”</td><td>No</td><td>No. Nothing needs fixing</td></tr></table>
+    <p class="lead jump-lead" style="margin-top:16px"><b>The paper uses G<sub>jump</sub> on some tasks, G<sub>leak</sub> on others, and a mix on one. It does not say how it chose.</b></p>
+  </div>
+
+  <aside class="notes">
+    <h4>What to say</h4><ul><li>The running row starts at token 10, when the first full window exists. It never rises, because it tracks a maximum.</li><li>Example tokens and probabilities are made up; k and &gamma; are the paper&rsquo;s.</li></ul>
+    <h4>Critical notes</h4><ul><li>My arithmetic from Eq. 2, not something the paper reports: a tie broken by c can leak at most ln 2 = 0.69 nats on one token, which after averaging over 10 tokens gives G = 0.98. So the paper&rsquo;s own Smith/Jones motivation is barely penalized unless the leak spans several tokens.</li><li>Inside the window this is again a plain average, the thing the paper argues against for whole rollouts.</li><li>The clip at 10 means the harshest possible penalty is e<sup>&minus;3</sup> = 0.05.</li><li>k and &gamma; are fixed across tasks with no sensitivity study. The score also assumes the student uses c when it has it.</li></ul>
+  </aside>
+</section>
+
+<section class="slide" data-section="method" id="slide-think">
+  <div class="kicker green anim">Method &middot; Pedagogical thinking</div>
+  <h2 class="anim d1">Give the teacher <span class="c-green">a private scratchpad</span></h2>
+  <div class="prl-walk anim d1">
+    <div class="prl-idea"><p><b>The tension.</b> To find a good explanation, a teacher often works backwards: start from the answer, ask why it is not 8, notice the time zones. But the student could not follow that search, so the reachability score punishes it.</p><p><b>The fix</b> is a private scratchpad, called <b>pedagogical thinking</b>. The teacher first thinks for itself, then writes the solution for the student.</p><p>The strip shows <b>one single rollout</b>: 34 tokens, read left to right, continuing on the second line.</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-think" data-anim-id="think" data-anim-total="4" src="assets/anim-think.html?v=a6af9efb&amp;pause&amp;id=think" title="Pedagogical Thinking: private search, public demonstration"></iframe></div>
+  </div>
+  <p class="lead jump-lead anim d2"><b>The teacher may leap wherever it likes in private, as long as the solution it hands over has no leaps.</b></p>
+  <aside class="notes">
+    <h4>What to say</h4><ul><li>Format: &lt;think&gt; h &lt;/think&gt; &lt;student_thinking&gt; demonstration &lt;/student_thinking&gt; answer. Score only the demonstration; train the teacher on everything (Eq. 3 and Algorithm 1, line 7).</li><li>For imitation, h is discarded and the demonstration becomes the student&rsquo;s own think block.</li></ul>
+    <h4>Critical notes</h4><ul><li>The teacher prompt itself says never to mention the hint, so part of the leak reduction may come from the prompt rather than from training. The paper does not isolate this.</li><li>Used mainly with reasoning models; untested benefit for instruct models is acknowledged only as &ldquo;in principle&rdquo;.</li><li>Fig. 12(b) shows leakage can survive in a softer form: the teacher&rsquo;s public search query mentions bone, which the question never does.</li></ul>
+  </aside>
+</section>
+
+<section class="slide" data-section="method" id="slide-gate">
+  <div class="kicker green anim">Method &middot; Teaching the student</div>
+  <h2 class="anim d1">The student <span class="c-green">imitates the trained teacher</span></h2>
+  <div class="pane" data-label="imitation, then the gate">
+  <div class="prl-walk anim d1">
+    <div class="prl-idea"><p><b>Step 2 of the loop.</b> The teacher is trained; now the student learns from it by <b>supervised fine-tuning (SFT)</b>.</p><p>We collect the teacher’s solutions, keep the correct ones, and train the student to write each one token by token, seeing only the problem.</p><p><b>One refinement.</b> Even a trained teacher sometimes skips a step. So the paper shrinks the loss, and with it the gradient, on tokens the student still finds very surprising. It calls this <b>surprisal-gated imitation</b>.</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-gate" data-anim-id="gate" data-anim-total="5" src="assets/anim-gate.html?v=6287a917&amp;pause&amp;id=gate" title="Surprisal-gated imitation"></iframe></div>
+  </div>
+  <p class="lead jump-lead anim d2"><b>The reward filters out bad solutions. The gate scales down the gradient of bad steps inside the good ones.</b></p>
+  </div>
+  <div class="pane" data-label="the formula">
+<p class="prl-lead">Ordinary imitation adds up the loss of every token, so the most surprising tokens dominate. Gated imitation takes a <b>weighted average</b> instead. Dividing by the sum of the weights keeps the overall strength of training the same; only its distribution over tokens changes.</p>
+    <div class="math-box prl-math">loss = &Sigma; w<sub>t</sub> &ell;<sub>t</sub> / &Sigma; w<sub>t</sub> &nbsp;&nbsp;with&nbsp;&nbsp; w<sub>t</sub> = &sigma;( &kappa; ( log p<sub>t</sub> &minus; b ) )</div>
+    <ol class="prl-steps"><li><span class="prl-piece">p<sub>t</sub></span><span><b>The student’s chance</b> of writing the teacher’s token, given the problem and the text so far.</span><span class="prl-ex-val">“3”: 2%</span></li><li><span class="prl-piece">&ell;<sub>t</sub> = &minus;log p<sub>t</sub></span><span><b>The ordinary loss</b>, equal to the surprise. With all weights at 1 this is plain SFT.</span><span class="prl-ex-val">3.9</span></li><li><span class="prl-piece">b</span><span><b>The threshold.</b> Tokens much less likely than this are muted.</span><span class="prl-ex-val">10% here</span></li><li><span class="prl-piece">&sigma;( &kappa; &hellip; )</span><span><b>A sigmoid gate.</b> &kappa; sets its slope: a larger &kappa; closes it more abruptly.</span><span class="prl-ex-val">weight 0.04</span></li><li><span class="prl-piece">w<sub>t</sub></span><span><b>The weight, held constant in backprop,</b> so it scales the token’s gradient. Recomputed before each update.</span><span class="prl-ex-val">later: 0.83</span></li></ol>
+    <p class="lead jump-lead"><b>Plain training pushes hardest where the student is most lost. Gating teaches the reachable steps first.</b></p>
+  </div>
+
+  <aside class="notes">
+    <h4>What to say</h4><ul><li>The gate uses plain surprisal (&minus;log p), not the jump. That is the paper&rsquo;s choice in Appendix C.2.</li><li>Appendix C.3 gives the motivation: imitating the student&rsquo;s own &ldquo;nearest successes&rdquo; follows the gradient of its success probability. The authors say they do not assume that identity extends to the gated version.</li></ul>
+    <h4>Critical notes</h4><ul><li>There is no ablation with and without gating, so its contribution is unknown.</li><li>&kappa; and b are called task-specific and never listed. Appendix C.4 mentions surprisal-weighted imitation explicitly only for BrowseComp-Plus; for the other tasks it describes ordinary fine-tuning settings, so it is unclear where gating was used.</li><li>The risk is real: a rare but essential step is exactly the kind of token the gate mutes. It gets taught only if the surrounding training makes it more likely.</li><li>Surprisal also mutes tokens at points where the student is merely undecided, a case the jump was designed to excuse.</li></ul>
+  </aside>
+</section>
+
+<section class="slide" data-section="results" id="slide-evidence">
+  <div class="kicker blue anim">Section 3 &middot; The evidence</div>
+  <h2 class="anim d1">One toy world, <span class="c-blue">then five real tasks</span></h2>
+<div class="pane" data-label="the tasks"><p class="prl-lead">The paper tests the method twice: first in a small <b>maze</b>, where cheating is easy to see, then on <b>five language tasks</b> chosen because the starting models usually fail them. Each task has its own kind of answer key, which only the teacher sees.</p><table class="mini-table prl-table prl-roomy anim d1"><tr><th>Task</th><th>What the student must do</th><th>What the teacher also sees</th><th>How success is measured</th></tr><tr><td><b>Grading</b><br><span class="dim">math-error regression</span></td><td>Read someone’s math solution, find the first error, and score it from 0 to 10</td><td>the reference score</td><td>agreement with the reference scores (CCC; 1 is perfect)</td></tr><tr><td><b>Search</b><br><span class="dim">BrowseComp-Plus</span></td><td>Answer a hard question by issuing search queries</td><td>the documents that contain the answer</td><td>share of those documents it finds (recall)</td></tr><tr><td><b>Molecules</b><br><span class="dim">ether0 reactions</span></td><td>Predict the main product of a chemical reaction</td><td>the correct product</td><td>exact match (pass@1: in one try)</td></tr><tr><td><b>Hard math</b><br><span class="dim">AIME, HMMT, BeyondAIME</span></td><td>Solve competition problems</td><td>the final answer, without a derivation</td><td>solved within four tries (pass@4)</td></tr><tr><td><b>Coding</b><br><span class="dim">APPS, LiveCodeBench</span></td><td>Write a program that passes a set of tests</td><td>a reference solution</td><td>solved within eight tries (pass@8)</td></tr></table><p class="lead jump-lead"><b>In every task the student is tested on new problems, without any answer key.</b></p></div>
+<div class="pane" data-label="the competitors" style="min-height: 540px;"><p class="prl-lead">PRL is compared with the untrained model and with other ways of learning from the same problems. Several of these also use an answer key, so the question is not only whether the key helps, but whether <b>training the teacher to teach</b> adds something.</p><table class="mini-table prl-table prl-roomy anim d1"><tr><th>Method</th><th>How it learns</th><th>Uses the answer key for</th></tr><tr><td><b>Base model</b></td><td>No learning; this is the starting point</td><td>&ndash;</td></tr><tr><td><b>GRPO</b></td><td>Trial and error on its own attempts (pitfall 1)</td><td>grading only</td></tr><tr><td><b>OPSD</b></td><td>A copy that sees the answer comments on the student’s attempts (pitfall 5)</td><td>comments</td></tr><tr><td><b>SFT</b></td><td>Imitates a teacher that sees the answer but was <b>never trained</b> to teach (pitfall 4)</td><td>writing solutions</td></tr><tr><td><b>RLT, &pi;-Distill</b></td><td>Two other published ways of training a teacher that sees the answer; compared on some tasks</td><td>writing solutions</td></tr><tr><td><b>PRL</b></td><td>Imitates a teacher trained with R &times; G</td><td>writing <b>reachable</b> solutions</td></tr></table><p class="lead jump-lead"><b>The most telling comparison is SFT against PRL: same student, same kind of teacher, but only PRL’s teacher was trained to be followed.</b></p></div>
+  <aside class="notes">
+    <h4>What to say</h4><ul><li>Models range from 3B to 14B parameters: Qwen3 and Llama 3.2.</li><li>Training sets are small: 300 grading examples, 500 reactions, 200 coding problems, 630 search questions.</li></ul>
+    <h4>Critical notes</h4><ul><li>Training problems are selected because the base model fails them. That is where plain RL is weakest, so the comparison favors methods that use the answer key.</li><li>In the coding and math tasks, the test sets are also filtered to be hard.</li><li>CCC (concordance correlation coefficient) rewards both correlation and correct scale.</li></ul>
+  </aside>
+</section>
+
+<section class="slide" data-section="results" id="slide-maze">
+  <div class="kicker blue anim">Evidence &middot; The maze (Appendix A)</div>
+  <h2 class="anim d1">A world where <span class="c-blue">cheating is easy to spot</span></h2>
+  <div class="prl-walk anim d1">
+    <div class="prl-idea"><p><b>Why a maze?</b> In a language task it is hard to tell whether a teacher cheated. In a maze it is obvious. One walk is a rollout, one move is a token, and stopping at G within 60 steps is a correct answer.</p><p><b>The student</b> starts out moving at random. Four locked gates block its way, and each needs a key.</p><p><b>The teacher</b> is a copy that is drawn toward G. It also has two powers the student lacks: it can <b>walk through a locked gate without the key</b>, and it can <b>jump straight to G</b>.</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-maze" data-anim-id="maze" data-anim-total="6" src="assets/anim-maze.html?v=6df99700&amp;pause&amp;id=maze" title="The maze: a controlled test of the reward"></iframe></div>
+  </div>
+  <p class="lead jump-lead anim d2"><b>Here both design choices are needed: multiply, not add; and score the worst step, not the average.</b></p>
+  <aside class="notes">
+    <h4>What to say</h4><ul><li>60 steps, four gates, four keys. The initial teacher succeeds on half its walks, but only about 1 in 1,280 of those successes avoids a shortcut.</li><li>Route, scores and Table 4 numbers are from the paper; the drawing is a redraw of Fig. 7. Section 2.2 quotes the tuned figures (98% and 97%).</li><li>If the walker loops until time runs out it has perfect reachability and no success, which is what the weight-1.5 sum learns to do.</li></ul>
+    <h4>Critical notes</h4><ul><li>An unaffiliated blog (hedwigai) rebuilt the maze from the paper&rsquo;s outline: the product with a hardest-step score worked in 20 of 20 runs and the alternatives gave 0%. Its student was at 79% after 1,500 updates, against the paper&rsquo;s 96%, and 98% after 3,000. The layout and starting odds are its own, so it supports the ranking rather than the exact numbers.</li><li>The maze is built so that a shortcut exists and averaging hides it. It shows the reward can matter, not how much it matters for language models.</li><li>There is no equivalent component ablation (sum vs product, spike vs average) on any of the five language tasks.</li></ul>
+  </aside>
+</section>
+
+<section class="slide" data-section="results" id="slide-results">
+  <div class="kicker blue anim">Evidence &middot; The five tasks</div>
+  <h2 class="anim d1">PRL scores highest on every task, <span class="c-green">by varying margins</span></h2>
+  <div class="prl-walk anim d1">
+    <div class="prl-idea"><p><b>The main comparison.</b> Every method starts from the same model and trains on the same problems. The test problems are new.</p><p><b>How to read it.</b> Taller is better in every panel. The gray bar is the model before training. SFT means imitating an <b>untrained</b> teacher, so the gap from SFT to PRL shows what training the teacher adds.</p><p>The numbers after the task names are model sizes: 4B means 4 billion parameters.</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-results" data-anim-id="results" data-anim-total="3" src="assets/anim-results.html?v=6d50ac6a&amp;pause&amp;id=results" title="Results across tasks"></iframe></div>
+  </div>
+  <p class="lead jump-lead anim d2"><b>PRL wins on all five tasks. The direction is consistent; the exact size of each win is less certain, because the tests are small.</b></p>
+  <aside class="notes">
+    <h4>What to say</h4><ul><li>SFT means fine-tuning on an <i>untrained</i> privileged teacher. It already beats GRPO and OPSD on hard math (43.9% mean pass@4), so part of the gain comes from simply having a teacher with the answer.</li><li>Regression 14B on the error metric: NMSE 0.600 for GRPO to 0.554 for PRL, about 8% lower. The instruct 4B regression run (CCC 0.36 to 0.42) is omitted from the chart.</li></ul>
+    <h4>Critical notes</h4><ul><li>Benchmarks are small: AIME 2025 has 30 problems, so 60% to 70% is three problems. No confidence intervals are given for any table; regression uses two seeds and seeds are not stated for most others.</li><li>Training prompts are chosen because the base model fails them, which is where on-policy RL is weakest. Results on easier or mixed data are not shown.</li><li>Baselines may not be equally tuned. Molecule OPSD and &pi;-Distill settings are listed; tuning budgets are not.</li><li>OPSD collapses to 0 on search, below the base model. That looks like an unstable run and makes a weak baseline.</li><li>A comparison with JOLT (Oct 2026), the closest concurrent method, is missing.</li></ul>
+  </aside>
+</section>
+
+<section class="slide" data-section="results" id="slide-ablation">
+  <div class="kicker blue anim">Evidence &middot; Does private thinking matter?</div>
+  <h2 class="anim d1">Without a scratchpad, <span class="c-red">the teacher does not get easier to follow</span></h2>
+  <div class="prl-walk anim d1">
+    <div class="prl-idea"><p><b>The question.</b> Is the reward enough, or does the teacher really need its private scratchpad?</p><p><b>The test.</b> Train two teachers with the same kind of reward. One writes private pedagogical thinking first; the other does not. Then compare their students. Removing one part to see what it contributed is called an <b>ablation</b>.</p><p>Leak rate is the share of a student’s outputs that mention information it was never given.</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-ablation" data-anim-id="ablation" data-anim-total="4" src="assets/anim-ablation.html?v=1eb81c61&amp;pause&amp;id=ablation" title="What Pedagogical Thinking adds"></iframe></div>
+  </div>
+  <p class="lead jump-lead anim d2"><b>Private thinking is what lets the teacher become more reachable, and it nearly eliminates leaks where leaking was a problem.</b></p>
+  <aside class="notes">
+    <h4>What to say</h4><ul><li>Early answers on search after imitation: 56.0% without, 4.2% with (base model 5.4%).</li><li>Fig. 5 curves are traced by eye from the plot; the end values 1.5&times;, 6.9&times; and 1.0&times; are printed in the paper.</li></ul>
+    <h4>Critical notes</h4><ul><li>The search ablation is confounded by the early-answer penalty, as the authors say. A run with the penalty but no private thinking would settle it.</li><li>The benefit at 14B regression is small (CCC 0.670 to 0.674), so the effect depends on how much the student leaked to begin with.</li><li>On 4B regression, PRL <i>without</i> private thinking (CCC 0.473) is worse than fine-tuning on an untrained teacher (0.622) and about equal to the base model. So for that model the reward alone hurt; the combination is what works.</li></ul>
+  </aside>
+</section>
+
+<section class="slide" data-section="results" id="slide-config">
+  <div class="kicker blue anim">Evidence &middot; Table 5, Appendices B and C</div>
+  <h2 class="anim d1">One method, but <span class="c-amber">five different set-ups</span></h2>
+  <p class="prl-lead anim d1">The slides so far describe PRL as one recipe. In practice the paper adjusts it for each task: which reachability score is used, how strict it is (&beta;), and how the student is trained. Each row is one experiment. &ldquo;Thinking&rdquo; models write long reasoning before answering; &ldquo;Instruct&rdquo; models answer more directly.</p>
+  <table class="mini-table prl-table anim d1">
+    <tr><th>Task</th><th>Model</th><th>Reachability score G</th><th>&beta;</th><th>How the student learns</th><th>Training set</th></tr>
+    <tr><td>Grading</td><td>Qwen3-14B and 4B, thinking</td><td><b class="c-blue">G<sub>leak</sub></b></td><td>&ndash;</td><td>imitate the teacher at several points of its training</td><td>300 examples</td></tr>
+    <tr><td>Grading</td><td>Qwen3-4B Instruct</td><td><b class="c-green">G<sub>jump</sub></b></td><td>0.5</td><td>same</td><td>300 examples</td></tr>
+    <tr><td>Hard math</td><td>Qwen3-4B, thinking</td><td><b class="c-green">G<sub>jump</sub></b></td><td>1.5</td><td>same</td><td>MATH problems it fails</td></tr>
+    <tr><td>Hard math</td><td>Llama-3.2-3B Instruct</td><td><b class="c-green">G<sub>jump</sub></b></td><td>0.5</td><td>same</td><td>MATH problems it fails</td></tr>
+    <tr><td>Molecules</td><td>Qwen3-14B, thinking</td><td><b class="c-purple">mix of both</b>, mostly G<sub>leak</sub></td><td>1</td><td><b class="c-amber">the whole loop, twice</b></td><td>500 reactions</td></tr>
+    <tr><td>Coding</td><td>Qwen3-4B Instruct</td><td><b class="c-green">G<sub>jump</sub></b></td><td>0.5</td><td>same as grading</td><td>200 problems</td></tr>
+    <tr><td>Search</td><td>Qwen3-4B, thinking</td><td><b class="c-green">G<sub>jump</sub></b>, <b class="c-red">minus a penalty for answering early</b></td><td>0.25</td><td><b class="c-amber">gated imitation, then ordinary RL</b></td><td>630 questions</td></tr>
+  </table>
+  <div class="card-grid cols-3 anim d2" style="margin-top: 14px;">
+    <div class="card"><h3>What varies</h3><p>Which score, its &beta; (six-fold range), an extra penalty, how many phases, and whether RL follows.</p></div>
+    <div class="card"><h3>What is missing</h3><p>No run uses the same settings on every task, and there is no sensitivity study for &beta;, &gamma;, k, or the choice of score.</p></div>
+    <div class="card"><h3>Why it matters</h3><p>On a new task you would have to guess which variant to use. The paper shows the idea transfers, not that one recipe does.</p></div>
+  </div>
+  <aside class="notes">
+    <h4>What to say</h4><ul><li>Three rows share one set-up (jump only, &beta; = 0.5); the rest all differ, giving five. Read down the third column: four reward designs.</li><li>Per-task tuning is normal for a first paper. The point is what remains to be shown, not that anything was done wrong.</li></ul>
+    <h4>Critical notes</h4><ul><li>The paper motivates each score with a type of cheating but does not say how the choice was made per task. If several variants were tried and the best kept, reported gains would be somewhat optimistic.</li><li>In the molecule reward the exponent 5/6 on leak means the jump score has little influence.</li><li>The search penalty targets a failure (answering early) that G_jump at &beta; = 0.25 evidently did not prevent on its own.</li><li>Evaluation details also differ: regression uses a token budget of 12,288&ndash;16,384 depending on the run.</li></ul>
+  </aside>
+</section>
+
+<section class="slide" data-section="results" id="slide-imitates">
+  <div class="kicker blue anim">Evidence &middot; Appendix F</div>
+  <h2 class="anim d1">Trained teachers explain better, <span class="c-amber">but not perfectly</span></h2>
+  <p class="prl-lead anim d1">Scores aside, what do the teachers actually write? These are three examples from the paper, one per task. In each, a teacher without private thinking leans on the answer key, and a teacher with it builds the answer up from the problem. The last column is what still goes wrong.</p>
+  <table class="mini-table prl-table prl-ex anim d1">
+    <tr><th>Task</th><th>Teacher with no private thinking</th><th>Teacher with Pedagogical Thinking</th><th>What is still off</th></tr>
+    <tr><td><b>Grading a proof</b><br>reference score 3.1/10</td><td>Finds the error, then: <span class="c-red">&ldquo;since it&rsquo;s given as 3.1, I&rsquo;ll go with that&rdquo;</span></td><td><span class="c-green">Checks the claim with numbers:</span> with x = 5, raising y from 10 to 20 raises y/x from 2 to 4</td><td>Explains the error, but not why it deserves <b>exactly 3.1</b>. That number still comes from the key.</td></tr>
+    <tr><td><b>Search</b><br>name a rare disorder</td><td><span class="c-red">Names the disorder first</span>, then asks &ldquo;how do I get there?&rdquo;</td><td><span class="c-green">Starts from the symptoms</span> and searches for them</td><td>Its query mentions <b>bone formation</b>, which the question never does. A quieter leak.</td></tr>
+    <tr><td><b>Chemistry</b><br>predict the product</td><td><span class="c-red">&ldquo;The reference answer shows that the Cl &hellip; is replaced&rdquo;</span></td><td><span class="c-green">Identifies the reacting groups</span> and explains the substitution</td><td>The authors note <b>chemical errors</b> in both full traces. A right answer does not certify the reasoning.</td></tr>
+  </table>
+  <p class="lead jump-lead anim d2"><b>PRL rewards explanations that are easy to follow and end at the right answer. Neither property makes the explanation true.</b></p>
+  <aside class="notes">
+    <h4>What to say</h4><ul><li>Three examples from Figs. 11&ndash;13, one per row. Quotes are short excerpts from the paper&rsquo;s figures.</li><li>The last column is the useful part: each improved example still carries a trace of the answer key or an error.</li></ul>
+    <h4>Critical notes</h4><ul><li>The 3.1 case is a limit of the idea itself: if no reasoning from x alone can reach the exact label, a reachable <i>and</i> correct explanation may not exist, and the teacher will rationalize.</li><li>Correctness is checked only at the final answer. A student could learn confident but wrong intermediate reasoning; the paper does not measure reasoning quality.</li><li>These are single chosen examples. There is no count of how often residual leaks or errors appear.</li></ul>
+  </aside>
+</section>
+
+<section class="slide" data-section="outlook" id="slide-recap">
+  <div class="kicker amber anim">Section 4 &middot; Taking stock</div>
+  <h2 class="anim d1">What the paper shows, <span class="c-amber">and how firmly</span></h2>
+  <p class="prl-lead anim d1">The central idea holds up well: a model can use an answer key to write its own training examples, provided it is taught to write ones it could have reached. The individual design choices are supported to very different degrees. This section separates the two, then looks at what is missing and at related work.</p>
+<table class="mini-table prl-table prl-roomy anim d1"><tr><th>Claim</th><th>Evidence in the paper</th><th>How firm</th></tr><tr><td>Training the teacher to teach beats imitating an untrained one</td><td>PRL beats SFT on every task where both are reported</td><td><b class="c-green">Consistent</b> across tasks; test sets are small</td></tr><tr><td>Multiplying, and focusing on the worst step, are both needed</td><td>The maze: 96% against 0%, over eight runs</td><td><b class="c-amber">Clear, but only in the maze.</b> Not tested separately on language tasks</td></tr><tr><td>Private thinking makes teachers more reachable</td><td>Molecules, grading and search</td><td><b class="c-green">Strong</b> for reducing leaks; <b class="c-amber">mixed up</b> with a second change on search</td></tr><tr><td>PRL needs fewer attempts</td><td>Learning curves on three tasks</td><td><b class="c-amber">Attempts are counted, not computing cost</b></td></tr><tr><td>Going easy on hard tokens helps the student</td><td>None reported</td><td><b class="c-red">Untested</b> on its own</td></tr></table>
+  <p class="lead jump-lead anim d2"><b>The direction is convincing. Which ingredients matter most for language models is still open.</b></p>
+  <aside class="notes">
+    <h4>What to say</h4><ul><li>This table is my reading of the evidence, not the paper’s own summary.</li></ul>
+    <h4>Critical notes</h4><ul><li>A component study on even one language task (product or sum, worst-step or average, gated or plain imitation) would answer most of the open questions.</li></ul>
+  </aside>
+</section>
+
+<section class="slide" data-section="outlook" id="slide-open">
+  <div class="kicker red anim">Limits and open questions</div>
+  <h2 class="anim d1">What is <span class="c-red">not solved</span> yet</h2>
+  <p class="prl-lead anim d1">Some of these limits follow from the method itself, some from how it was tested. The paper mentions a few; the others are my own reading or come from later work by other groups.</p>
+  <div class="card-grid cols-3 anim d1 prl-open">
+    <div class="card tagged red"><span class="tag-label">From the formula</span><h3>Long rollouts dilute the score</h3><p>G<sub>jump</sub> still contains an average, so the longer the solution, the less a single jump costs. Real solutions run to thousands of tokens.</p></div>
+    <div class="card tagged red"><span class="tag-label">Not measured</span><h3>What the student forgets</h3><p>Imitation can overwrite old skills, and the paper does not test for it. In another group&rsquo;s study on a 1.7B model, swapping PRL&rsquo;s fine-tuning step for model merging did better on new <i>and</i> old tasks.</p></div>
+    <div class="card tagged amber"><span class="tag-label">Assumption</span><h3>It needs an answer key</h3><p>Every task has privileged information and a checker. Open-ended tasks with neither are out of reach.</p></div>
+    <div class="card tagged amber"><span class="tag-label">Measurement</span><h3>Leaks are counted by keyword</h3><p>The leak rate matches phrases such as &ldquo;the hint&rdquo;. A politely worded leak counts as zero.</p></div>
+    <div class="card tagged amber"><span class="tag-label">Cost</span><h3>Rollouts are not dollars</h3><p>Teacher training, private thinking and student scoring all cost compute. No total cost comparison is given.</p></div>
+    <div class="card tagged blue"><span class="tag-label">Replication</span><h3>The maze, not the models</h3><p>An outside blog rebuilt the maze and got the same ranking of rewards. I found no independent run of the main language-model results.</p></div>
+  </div>
+  <aside class="notes">
+    <h4>What to say</h4><ul><li>Two of these are mine rather than the paper&rsquo;s: the dilution argument (which extends Appendix E) and the leak-metric concern.</li><li>The forgetting point uses arXiv 2610.05872, Off-Policy Merging Beats On-Policy Self-Distillation for Continual Learning.</li></ul>
+    <h4>Critical notes</h4><ul><li>The merging paper reports its PRL comparison in a figure, on Qwen3-1.7B with 628 unique problems, and borrows its OPSD numbers from a different setting. Treat it as a hint.</li><li>Outside work was found by web search in late December 2026 and is not exhaustive. No peer reviews of the paper turned up.</li><li>The authors&rsquo; own May 2026 blog post called these early experiments, with one model family. The December paper adds the reasoning models, Pedagogical Thinking and G_leak.</li></ul>
+  </aside>
+</section>
+
+<section class="slide" data-section="outlook" id="slide-landscape">
+  <div class="kicker blue anim">Where it sits</div>
+  <h2 class="anim d1">A shared question: <span class="c-blue">how should a model that knows the answer teach one that doesn&rsquo;t?</span></h2>
+  <p class="prl-lead anim d1">PRL is one of several recent methods for learning from an answer key. They differ in two choices: who writes the text that is learned from, and what stops that text from being out of the student&rsquo;s reach.</p>
+  <table class="mini-table prl-table anim d1">
+    <tr><th>Method</th><th>Who writes the rollout</th><th>Role of the answer key</th><th>What keeps it learnable</th></tr>
+    <tr><td><b>GRPO</b></td><td>student</td><td>grades the final result</td><td>always on-policy, but may never succeed</td></tr>
+    <tr><td><b>OPSD</b> (Jan 2026)</td><td>student</td><td>teacher sees it and grades each token</td><td>always on-policy, but only on paths the student takes</td></tr>
+    <tr><td><b>RLT</b> (Jun 2025)</td><td>teacher</td><td>teacher explains a given solution</td><td>rewarded if the explanation makes the solution likely for the student</td></tr>
+    <tr><td><b>&pi;-Distill</b> (Feb 2026)</td><td>teacher, sharing weights with the student</td><td>teacher conditions on it</td><td>penalty for drifting from the student</td></tr>
+    <tr><td><b>JOLT</b> (Oct 2026)</td><td>both</td><td>teacher sees it and is trained too</td><td>token-level penalty for drifting from the current student</td></tr>
+    <tr class="highlight"><td><b>PRL</b></td><td>teacher</td><td>teacher sees it, thinks privately</td><td><b>correct &times; reachable</b>, focused on the worst step</td></tr>
+  </table>
+  <p class="lead jump-lead anim d2"><b>PRL&rsquo;s distinctive choices are multiplying instead of penalizing, scoring the worst step, and keeping the search private.</b></p>
+  <aside class="notes">
+    <h4>What to say</h4><ul><li>JOLT (Perplexity and NVIDIA) cites PRL as related work but does not compare against it; the PRL paper cites JOLT and does not compare either.</li><li>A separate paper (arXiv 2604.03128) also reports that OPSD leaks privileged information and becomes unstable in longer training, which supports the leak pitfall from an independent angle.</li></ul>
+    <h4>Critical notes</h4><ul><li>With both papers skipping the comparison, whether a product of spike-aware scores beats a simple divergence penalty at scale is open. The PRL paper does compare with &pi;-Distill, which uses such a penalty, on regression and molecules, and wins clearly there.</li><li>JOLT&rsquo;s plain version trails GRPO on two agentic benchmarks in its own paper; adding outcome rewards for the student (JOLT+) fixes that. Finishing with student RL may matter for PRL too, and is tried only on search.</li></ul>
+  </aside>
+</section>
+
+<section class="slide" data-section="outlook" id="slide-refs">
+  <div class="kicker anim">References</div>
+  <h2 class="anim d1">Sources and further reading</h2>
+  <div class="split equal anim d1">
+    <ul class="clean green prl-refs"><li><a href="https://oasys-lab.org/papers/pedagogical-rl.pdf" target="_blank" rel="noopener"><b>Pedagogical RL (the paper)</b></a><br><span>Chakraborty, Ziems, Huang, Jiang, Bedi, Khattab, 2026</span></li><li><a href="https://noahziems.com/pedagogical-rl" target="_blank" rel="noopener"><b>Authors&rsquo; May 2026 blog post</b></a><br><span>Earlier results and the first form of the spike-aware reward</span></li><li><a href="https://arxiv.org/abs/2601.18734" target="_blank" rel="noopener"><b>OPSD: Self-Distilled Reasoner</b></a><br><span>Zhao et al., 2026</span></li><li><a href="https://arxiv.org/abs/2602.04942" target="_blank" rel="noopener"><b>&pi;-Distill: Privileged Information Distillation</b></a><br><span>Penaloza et al., 2026</span></li><li><a href="https://arxiv.org/abs/2506.08388" target="_blank" rel="noopener"><b>RLT: RL Teachers of Test Time Scaling</b></a><br><span>Cetin, Zhao, Tang, 2025</span></li></ul>
+    <ul class="clean blue prl-refs"><li><a href="https://arxiv.org/abs/2610.10447" target="_blank" rel="noopener"><b>JOLT: A Good Self-Teacher Meets the Student Where They Are</b></a><br><span>Ardywibowo, Dalal, Jiao, 2026</span></li><li><a href="https://arxiv.org/abs/2610.05872" target="_blank" rel="noopener"><b>Off-Policy Merging Beats On-Policy Self-Distillation</b></a><br><span>Uses PRL on a 1.7B model and replaces its fine-tuning step</span></li><li><a href="https://arxiv.org/abs/2604.03128" target="_blank" rel="noopener"><b>Self-Distilled RLVR</b></a><br><span>Independent report of leakage and instability in OPSD</span></li><li><a href="https://www.hedwigai.com/blog/pedagogical-rl" target="_blank" rel="noopener"><b>Maze rebuild with code</b></a><br><span>hedwigai blog, not affiliated with the authors</span></li><li><a href="https://hoosha.page/blog/pedagogical-rl-models-teach-themselves/" target="_blank" rel="noopener"><b>Visual explainer</b></a><br><span>Hoosha blog, with interactive labs and caveats</span></li></ul>
+  </div>
+  <p class="fine-print amber anim d2"><span class="fp-tag">About this deck</span>Token probabilities in the walkthroughs are made up. Numbers credited to the paper come from its text, tables or figures. Points marked as my own arithmetic are not in the paper.</p>
+  <aside class="notes"><h4>Note</h4><p>All figures here are redrawn. The paper&rsquo;s own figures belong to its authors.</p></aside>
+</section>
+</main>
+
+<script>
+// ===========================================================================
+// 0. LANGUAGE ENGINE (EN default, PL via assets/i18n-pl.js; toggle with L or the button)
+// ===========================================================================
+const DECK_NAME = (document.querySelector('meta[name="deck-name"]') || {}).content || document.title;
+const UI = {
+  en: {
+    glossary: '📖 Glossary (G)', notes: '🎤 Notes (N)', dark: '🌙 Dark', light: '☀️ Light', lang: '🇵🇱 PL',
+    modeTalk: '🎯 Talk (M)', modeFull: '📄 Full (M)',
+    search: 'Search terms…', noNotes: 'No speaker notes for this slide.', end: '— end of deck —',
+    next: 'NEXT →', elapsed: 'Elapsed', clock: 'Clock', loading: 'Loading…', presenterTitle: '🎤 Presenter Notes — ' + DECK_NAME,
+    pill: (i, t) => `Step ${i} / ${t} · Press → for next step · Shift+→ skip slide`,
+    replay: '↻ Replay', step: 'step', slide: 'Slide',
+    sections: { setup: 'intro', pitfalls: 'pitfalls', method: 'method', results: 'evidence', outlook: 'outlook' }   // one entry per data-section value, in deck order
+  },
+  pl: {
+    glossary: '📖 Słowniczek (G)', notes: '🎤 Notatki (N)', dark: '🌙 Ciemny', light: '☀️ Jasny', lang: '🇬🇧 EN',
+    modeTalk: '🎯 Prezentacja (M)', modeFull: '📄 Pełny (M)',
+    search: 'Szukaj haseł…', noNotes: 'Brak notatek prelegenta dla tego slajdu.', end: '— koniec prezentacji —',
+    next: 'DALEJ →', elapsed: 'Czas', clock: 'Zegar', loading: 'Ładowanie…', presenterTitle: '🎤 Notatki prelegenta — ' + DECK_NAME,
+    pill: (i, t) => `Krok ${i} / ${t} · → następny krok · Shift+→ pomiń slajd`,
+    replay: '↻ Powtórz', step: 'krok', slide: 'Slajd',
+    sections: { setup: 'start', pitfalls: 'pulapki', method: 'metoda', results: 'dowody', outlook: 'perspektywy' }
+  }
+};
+let LANG = new URLSearchParams(window.location.search).get('lang')
+  || localStorage.getItem('prh-lang')
+  || 'en';
+if (LANG !== 'pl') LANG = 'en';
+const PL = window.PL_DECK || {};
+const i18nEls = Array.from(document.querySelectorAll('[data-i18n]'));
+i18nEls.forEach(el => { el._en = el.innerHTML; });
+
+const ANIM_SRC = {};   // iframe id -> base src (e.g. assets/foo.html?pause)
+document.querySelectorAll('iframe[id]').forEach(f => { ANIM_SRC[f.id] = f.getAttribute('src'); });
+
+// ===========================================================================
+// 1. THEME ENGINE (Warm Light default + Dark toggle via T key or button)
+// ===========================================================================
+let currentTheme = new URLSearchParams(window.location.search).get('theme')
+  || localStorage.getItem('prh-theme')
+  || 'light';
+document.documentElement.setAttribute('data-theme', currentTheme);
+
+// Mobile mode: narrow screens, or touch phones held in landscape. Desktop never matches.
+const MOBILE_MQ = window.matchMedia('(max-width: 820px), (pointer: coarse) and (max-height: 500px)');
+function isMobile() { return MOBILE_MQ.matches; }
+document.documentElement.classList.toggle('mobile', isMobile());
+// On mobile the top-bar buttons show only their leading icon ("📖 Glossary (G)" → "📖")
+function chromeLabel(s) { return isMobile() ? s.split(' ')[0] : s; }
+
+function updateThemeButton() {
+  const btn = document.getElementById('theme-toggle');
+  if (btn) btn.textContent = chromeLabel(currentTheme === 'dark' ? UI[LANG].light : UI[LANG].dark);
+}
+function toggleTheme() {
+  currentTheme = currentTheme === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', currentTheme);
+  localStorage.setItem('prh-theme', currentTheme);
+  updateThemeButton();
+  updateModeButton();
+}
+document.getElementById('theme-toggle').addEventListener('click', e => {
+  e.stopPropagation();
+  toggleTheme();
+});
+updateThemeButton();
+
+// ===========================================================================
+// 1b. VIEW MODE ENGINE (Full offline default vs Talk live presentation; M key)
+// ===========================================================================
+let currentMode = new URLSearchParams(window.location.search).get('mode')
+  || localStorage.getItem('prh-mode')
+  || 'full';
+if (currentMode !== 'talk') currentMode = 'full';
+document.documentElement.setAttribute('data-mode', currentMode);
+
+function updateModeButton() {
+  const btn = document.getElementById('mode-toggle');
+  if (btn) btn.textContent = chromeLabel(currentMode === 'talk' ? UI[LANG].modeFull : UI[LANG].modeTalk);
+}
+function setMode(m, fromBroadcast) {
+  currentMode = m === 'talk' ? 'talk' : 'full';
+  document.documentElement.setAttribute('data-mode', currentMode);
+  localStorage.setItem('prh-mode', currentMode);
+  updateModeButton();
+  if (typeof slides !== 'undefined' && typeof current !== 'undefined') setReveal(current, false);
+  if (typeof channel !== 'undefined' && channel && !fromBroadcast) {
+    channel.postMessage({ type: 'mode', mode: currentMode });
+  }
+}
+function toggleMode() { setMode(currentMode === 'talk' ? 'full' : 'talk'); }
+document.getElementById('mode-toggle').addEventListener('click', e => {
+  e.stopPropagation();
+  toggleMode();
+});
+updateModeButton();
+
+// ===========================================================================
+// 3. SLIDE NAVIGATION + EMBEDDED ANIMATION SUB-STEP SYNC + PRESENTER MODE
+// ===========================================================================
+const isIframe = window.self !== window.top;
+const isPresenter = new URLSearchParams(window.location.search).get('presenter') === '1';
+const slides = Array.from(document.querySelectorAll('.slide'));
+const totalSlides = slides.length;
+
+// Generic reveal steps: elements with .reveal-step appear one per forward press
+// (elements sharing the same data-reveal-group reveal/hide together in one click)
+function revealEls(i) {
+  const inactive = currentMode === 'talk' ? '.full-only' : '.talk-only';
+  return Array.from(slides[i].querySelectorAll('.reveal-step')).filter(el => !el.closest(inactive) && !el.closest('.pane:not(.on)'));
+}
+function setReveal(i, all) {
+  Array.from(slides[i].querySelectorAll('.reveal-step')).forEach(el => el.classList.toggle('shown', all));
+}
+slides.forEach((_, i) => setReveal(i, false));
+
+// Parts (panes). paneIdx[i] is the visible part of slide i. Stepping order on one slide: reveal steps of the visible
+// part -> next part -> animation steps -> next slide (and the reverse for ←).
+function paneEls(i) { return Array.from(slides[i].querySelectorAll(':scope > .pane')); }
+const paneIdx = slides.map(() => 0);
+let animsReady = false;   // EMBEDDED_ANIMS is defined further down
+const showAllParts = () => document.documentElement.classList.contains('show-parts');
+function showPane(i, k, withReveals) {
+  const ps = paneEls(i);
+  if (!ps.length) return;
+  paneIdx[i] = k;
+  ps.forEach((p, j) => { p.classList.toggle('on', j === k); p.dataset.showLabel = p.dataset.label || ('Part ' + (j + 1)); });
+  ps[k].querySelectorAll('.reveal-step').forEach(el => el.classList.toggle('shown', withReveals));
+  slides[i].querySelectorAll('.part-nav button').forEach((b, j) => { b.classList.toggle('on', j === k); if (j === k) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+  if (animsReady) {   // an animation inside this part restarts at its first step (or ends on its last when we arrive backwards)
+    ps[k].querySelectorAll('iframe[data-anim-total]').forEach(f => {
+      const a = EMBEDDED_ANIMS.find(x => x.iframe === f);
+      if (a) { a.idx = withReveals ? a.total - 1 : 0; updateAnimPill(a); sendAnimCmd(a, 'goto', a.idx); }
+    });
+    if (typeof updateMobileNav === 'function' && i === current) updateMobileNav();
+  }
+  const ind = slides[i].querySelector('.part-ind');
+  if (ind) { const lab = ps[k].dataset.label; ind.textContent = (lab ? lab + ' · ' : '') + (k + 1) + '/' + ps.length; }
+}
+slides.forEach((s, i) => {
+  const ps = paneEls(i);
+  if (!ps.length) return;
+  if (!s.querySelector('.part-ind')) { const h = s.querySelector('h2'); if (h) { const sp = document.createElement('span'); sp.className = 'part-ind'; h.appendChild(sp); } }
+  if (!s.querySelector('.part-nav')) {
+    const h = s.querySelector('h2');
+    if (h) {
+      const nav = document.createElement('span'); nav.className = 'part-nav'; nav.setAttribute('role', 'group'); nav.setAttribute('aria-label', 'Parts');
+      ps.forEach((p, j) => {
+        const b = document.createElement('button'); b.type = 'button';
+        b.title = (p.dataset.label ? p.dataset.label + ' — ' : '') + 'part ' + (j + 1) + ' of ' + ps.length;
+        b.setAttribute('aria-label', b.title);
+        b.addEventListener('click', ev => { ev.stopPropagation(); if (isPresenter || showAllParts()) return; if (j !== paneIdx[i]) showPane(i, j, j < paneIdx[i]); b.blur(); });
+        nav.appendChild(b);
+      });
+      h.appendChild(nav);
+    }
+  }
+  showPane(i, 0, false);
+});
+const HAS_PARTS = slides.some((_, i) => paneEls(i).length);
+function setParts(on) {
+  document.documentElement.classList.toggle('show-parts', on);
+  const b = document.getElementById('parts-toggle'); if (b) b.classList.toggle('active', on);
+  slides.forEach(s => { s.scrollTop = 0; });
+  if (animsReady) {   // show-all: every animation shows its finished frame; back to one part: the visible one replays
+    if (on) EMBEDDED_ANIMS.forEach(a => sendAnimCmd(a, 'end'));
+    else { const a = getAnimForSlide(current); if (a) { a.idx = 0; updateAnimPill(a); sendAnimCmd(a, 'goto', 0); } }
+  }
+}
+if (HAS_PARTS) {
+  const b = document.getElementById('parts-toggle');
+  if (b) { b.hidden = false; b.addEventListener('click', () => setParts(!showAllParts())); }
+  if (new URLSearchParams(location.search).get('parts') === 'all') setParts(true);
+}
+
+// Every <iframe data-anim-total="N" data-anim-id="x"> inside a slide is a stepped animation: the deck forwards
+// → / ← to it (via postMessage) until its last step, then moves to the next slide. See assets/anim-template.html.
+const EMBEDDED_ANIMS = Array.from(document.querySelectorAll('iframe[data-anim-total]')).map(f => ({
+  slideIdx: slides.indexOf(f.closest('.slide')),
+  iframe: f,
+  pillId: null,
+  cmdType: 'anim-cmd',
+  stateType: 'anim-state',
+  keyType: 'anim-key',
+  id: f.dataset.animId || f.id,
+  idx: 0,
+  total: parseInt(f.dataset.animTotal, 10) || 1
+}));
+// An animation only counts while it is on screen: not when it sits in a part (.pane) that is currently hidden.
+function getAnimForSlide(slideIdx) {
+  return EMBEDDED_ANIMS.find(a => a.slideIdx === slideIdx && !(a.iframe && a.iframe.closest('.pane:not(.on)'))) || null;
+}
+animsReady = true;
+
+let current = 0;
+
+const SECTION_NUMS = Object.fromEntries(Object.keys(UI.en.sections).map((k, i) => [k, String(i).padStart(2, '0')]));
+function sectionLabel(section) {
+  const key = SECTION_NUMS[section] ? section : 'setup';
+  return { num: SECTION_NUMS[key], name: UI[LANG].sections[key] };
+}
+
+function pad(n) { return String(n).padStart(2, '0'); }
+
+function sendAnimCmd(anim, action, index) {
+  if (anim && anim.iframe && anim.iframe.contentWindow) {
+    anim.iframe.contentWindow.postMessage({ type: anim.cmdType, action, index }, '*');
+  }
+}
+
+// Mobile bottom bar: replay only on animation slides; position shows the animation step there
+function updateMobileNav() {
+  const anim = getAnimForSlide(current);
+  document.getElementById('mn-replay').hidden = !anim;
+  document.getElementById('mn-pos').textContent = anim
+    ? `${UI[LANG].step} ${anim.idx + 1}/${anim.total}`
+    : `${pad(current + 1)} / ${pad(totalSlides)}`;
+}
+
+function updateAnimPill(anim) {
+  if (anim && anim.slideIdx === current) updateMobileNav();
+  if (!anim || !anim.pillId) return;
+  const pill = document.getElementById(anim.pillId);
+  if (pill) pill.textContent = UI[LANG].pill(anim.idx + 1, anim.total);
+}
+
+window.addEventListener('message', e => {
+  const d = e.data;
+  if (!d) return;
+  if (d.type === 'anim-ready') {   // an animation finished loading: start it if it is the one on screen
+    const r = EMBEDDED_ANIMS.find(x => x.id === d.id);
+    if (r && showAllParts()) sendAnimCmd(r, 'end');
+    else if (r && r.slideIdx === current && getAnimForSlide(current) === r) sendAnimCmd(r, 'goto', r.idx);
+    return;
+  }
+  for (const anim of EMBEDDED_ANIMS) {
+    if (d.type === anim.stateType && (!d.id || d.id === anim.id)) {
+      anim.idx = d.index;
+      anim.total = d.total || anim.total;
+      updateAnimPill(anim);
+      return;
+    }
+    if (d.type === anim.keyType && (!d.id || d.id === anim.id)) {
+      if (d.key === 'ArrowRight') stepForward(Boolean(d.shiftKey));
+      else if (d.key === 'ArrowLeft') stepBackward(Boolean(d.shiftKey));
+      else if (d.key === 't' || d.key === 'T') toggleTheme();
+      else if (d.key === 'n' || d.key === 'N') openPresenter();
+      else if (d.key === 'l' || d.key === 'L') toggleLang();
+      else if (d.key === 'm' || d.key === 'M') toggleMode();
+      else if (d.key === 'g' || d.key === 'G') toggleGlossary();
+      return;
+    }
+  }
+});
+
+function updateChrome() {
+  const slide = slides[current];
+  const section = slide.dataset.section || 'setup';
+  const lbl = sectionLabel(section);
+  document.querySelector('#topbar .section-marker').innerHTML =
+    `<span class="num">${lbl.num}</span> ${lbl.name}`;
+  document.querySelector('#topbar .counter').innerHTML =
+    `<span class="cur">${pad(current + 1)}</span> / ${pad(totalSlides)}<span class="caret">▾</span>`;
+  document.getElementById('progress').style.width =
+    ((current / Math.max(totalSlides - 1, 1)) * 100) + '%';
+  updateMobileNav();
+  updateSlideQr();
+}
+
+const channel = ('BroadcastChannel' in window) ? new BroadcastChannel('deck:' + location.pathname) : null;
+let suppressBroadcast = false;
+let presenterStart = null;
+
+function goTo(n) {
+  if (n < 0 || n >= totalSlides || n === current) return;
+  const prev = current;
+  slides[prev].classList.remove('active');
+  slides[prev].classList.add('exiting');
+  current = n;
+  slides[current].classList.add('active');
+  setTimeout(() => slides[prev].classList.remove('exiting'), 360);
+  slides[current].scrollTop = 0;
+
+  setReveal(current, prev > current);
+  { const ps = paneEls(current), stepBack = current === prev - 1;   // only a single step back lands on the last part; jumps start at part 1
+    if (ps.length) showPane(current, stepBack ? ps.length - 1 : 0, stepBack); }
+
+  const activeAnim = getAnimForSlide(current);
+  if (showAllParts() && !isPresenter) {
+    EMBEDDED_ANIMS.filter(a => a.slideIdx === current).forEach(a => sendAnimCmd(a, 'end'));
+  } else if (activeAnim && !isPresenter) {
+    const startStep = prev < current ? 0 : (activeAnim.total - 1);
+    activeAnim.idx = startStep;
+    updateAnimPill(activeAnim);
+    sendAnimCmd(activeAnim, 'goto', startStep);
+  }
+
+  updateChrome();
+  if (history.replaceState) history.replaceState(null, '', '#' + (current + 1));
+  if (channel && !suppressBroadcast) channel.postMessage({ type: 'goto', slide: current });
+  renderPresenter();
+}
+
+function stepForward(skipSubsteps = false) {
+  if (!isPresenter && !skipSubsteps) {
+    const els = revealEls(current);
+    const hidden = els.find(el => !el.classList.contains('shown'));
+    if (hidden) {
+      const grp = hidden.dataset.revealGroup;
+      if (grp) els.filter(el => el.dataset.revealGroup === grp).forEach(el => el.classList.add('shown'));
+      else hidden.classList.add('shown');
+      return;
+    }
+  }
+  const activeAnim = getAnimForSlide(current);
+  if (!isPresenter && !skipSubsteps && !showAllParts() && activeAnim && activeAnim.idx < activeAnim.total - 1) {
+    activeAnim.idx += 1;
+    updateAnimPill(activeAnim);
+    sendAnimCmd(activeAnim, 'goto', activeAnim.idx);
+    return;
+  }
+  if (!isPresenter && !skipSubsteps && !showAllParts()) {
+    const ps = paneEls(current);
+    if (ps.length && paneIdx[current] < ps.length - 1) { showPane(current, paneIdx[current] + 1, false); return; }
+  }
+  goTo(current + 1);
+}
+
+function stepBackward(skipSubsteps = false) {
+  if (!isPresenter && !skipSubsteps) {
+    const els = revealEls(current);
+    const shown = els.filter(el => el.classList.contains('shown')).pop();
+    if (shown) {
+      const grp = shown.dataset.revealGroup;
+      if (grp) els.filter(el => el.dataset.revealGroup === grp).forEach(el => el.classList.remove('shown'));
+      else shown.classList.remove('shown');
+      return;
+    }
+  }
+  const activeAnim = getAnimForSlide(current);
+  if (!isPresenter && !skipSubsteps && !showAllParts() && activeAnim && activeAnim.idx > 0) {
+    activeAnim.idx -= 1;
+    updateAnimPill(activeAnim);
+    sendAnimCmd(activeAnim, 'goto', activeAnim.idx);
+    return;
+  }
+  if (!isPresenter && !skipSubsteps && !showAllParts()) {
+    const ps = paneEls(current);
+    if (ps.length && paneIdx[current] > 0) { showPane(current, paneIdx[current] - 1, true); return; }
+  }
+  goTo(current - 1);
+}
+
+
+// ---- Slide menu: click the counter (or press S) to list every slide and jump to one ----
+const slideMenuEl = document.createElement('div');
+slideMenuEl.id = 'slide-menu';
+slideMenuEl.innerHTML = '<div class="sm-backdrop"></div><div class="sm-panel" role="listbox" aria-label="Slides"></div>';
+document.body.appendChild(slideMenuEl);
+const smPanel = slideMenuEl.querySelector('.sm-panel');
+let smSel = 0;
+function slideTitle(s) {
+  const h = s.querySelector('h2') || s.querySelector('h1');
+  if (!h) return 'Slide';
+  const c = h.cloneNode(true); c.querySelectorAll('.part-ind, .part-nav').forEach(x => x.remove());
+  return c.textContent.replace(/\s+/g, ' ').trim() || 'Slide';
+}
+function buildSlideMenu() {
+  let html = '', lastSec = null;
+  slides.forEach((s, i) => {
+    const sec = s.dataset.section || 'setup';
+    if (sec !== lastSec) { const l = sectionLabel(sec); html += `<div class="sm-sec">${l.num} ${l.name}</div>`; lastSec = sec; }
+    const np = paneEls(i).length;
+    html += `<button type="button" class="sm-item${i === current ? ' cur' : ''}" data-i="${i}" role="option"><span class="n">${i + 1}</span><span>${slideTitle(s).replace(/</g, '&lt;')}</span>${np ? `<span class="parts">${np} parts</span>` : ''}</button>`;
+  });
+  smPanel.innerHTML = html;
+}
+const slideMenuOpen = () => slideMenuEl.classList.contains('open');
+function selectMenuItem(i, scroll) {
+  smSel = Math.max(0, Math.min(totalSlides - 1, i));
+  smPanel.querySelectorAll('.sm-item').forEach(b => b.classList.toggle('sel', +b.dataset.i === smSel));
+  if (scroll) { const el = smPanel.querySelector('.sm-item.sel'); if (el) el.scrollIntoView({ block: 'nearest' }); }
+}
+function toggleSlideMenu(force) {
+  const open = force === undefined ? !slideMenuOpen() : force;
+  if (open === slideMenuOpen()) return;
+  if (open) {
+    buildSlideMenu();
+    const tb = document.getElementById('topbar').getBoundingClientRect();
+    smPanel.style.top = (tb.bottom + 6) + 'px';
+    slideMenuEl.classList.add('open');
+    selectMenuItem(current, false);
+    const cur = smPanel.querySelector('.sm-item.cur'); if (cur) cur.scrollIntoView({ block: 'center' });
+  } else {
+    slideMenuEl.classList.remove('open');
+  }
+}
+slideMenuEl.querySelector('.sm-backdrop').addEventListener('click', () => toggleSlideMenu(false));
+smPanel.addEventListener('click', e => {
+  const b = e.target.closest('.sm-item'); if (!b) return;
+  toggleSlideMenu(false); goTo(+b.dataset.i);
+});
+smPanel.addEventListener('mousemove', e => { const b = e.target.closest('.sm-item'); if (b && +b.dataset.i !== smSel) selectMenuItem(+b.dataset.i, false); });
+if (!isIframe && !isPresenter) document.querySelector('#topbar .counter').addEventListener('click', () => toggleSlideMenu());
+document.addEventListener('keydown', e => {
+  if (isIframe || isPresenter || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (slideMenuOpen()) {
+    if (e.key === 'Escape' || e.key === 's' || e.key === 'S') toggleSlideMenu(false);
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') selectMenuItem(smSel + 1, true);
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') selectMenuItem(smSel - 1, true);
+    else if (e.key === 'Home') selectMenuItem(0, true);
+    else if (e.key === 'End') selectMenuItem(totalSlides - 1, true);
+    else if (e.key === 'Enter') { const i = smSel; toggleSlideMenu(false); goTo(i); }
+    e.preventDefault(); e.stopImmediatePropagation();
+    return;
+  }
+  if ((e.key === 's' || e.key === 'S') && !glossaryOpen()) { e.preventDefault(); toggleSlideMenu(true); }
+}, true);
+
+// ---- Glossary ----
+const glossaryEl = document.getElementById('glossary');
+function glossaryOpen() { return glossaryEl.classList.contains('open'); }
+function toggleGlossary(force) {
+  const open = force === undefined ? !glossaryOpen() : force;
+  glossaryEl.classList.toggle('open', open);
+  if (open) { const q = document.getElementById('g-search'); q.focus(); q.select(); }
+  else document.activeElement && document.activeElement.blur();
+}
+document.getElementById('glossary-btn').addEventListener('click', () => toggleGlossary());
+glossaryEl.querySelector('.g-backdrop').addEventListener('click', () => toggleGlossary(false));
+glossaryEl.querySelector('.g-close').addEventListener('click', () => toggleGlossary(false));
+document.getElementById('g-search').addEventListener('input', e => {
+  const q = e.target.value.trim().toLowerCase();
+  let shown = 0;
+  glossaryEl.querySelectorAll('.g-item').forEach(it => {
+    const hit = !q || it.textContent.toLowerCase().includes(q);
+    it.style.display = hit ? '' : 'none';
+    if (hit) shown++;
+  });
+  glossaryEl.querySelector('.g-empty').style.display = shown ? 'none' : 'block';
+});
+glossaryEl.querySelectorAll('.g-goto').forEach(b => b.addEventListener('click', () => {
+  const g = b.dataset.goto;
+  const idx = /^\d+$/.test(g) ? parseInt(g, 10) - 1 : slides.findIndex(s => s.id === g);
+  toggleGlossary(false);
+  if (idx >= 0) goTo(idx);
+}));
+
+document.addEventListener('keydown', e => {
+  if (isIframe || isPresenter) return;
+  if (glossaryOpen()) {
+    if (e.key === 'Escape') { e.preventDefault(); toggleGlossary(false); }
+    e.stopImmediatePropagation();   // block slide navigation while open
+    return;
+  }
+  if ((e.key === 'g' || e.key === 'G') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    e.preventDefault();
+    toggleGlossary(true);
+  }
+}, true);
+
+document.addEventListener('keydown', e => {
+  if (isIframe) return;
+  if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+    e.preventDefault();
+    stepForward(e.shiftKey);
+  } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+    e.preventDefault();
+    stepBackward(e.shiftKey);
+  } else if (e.key === 'Home') {
+    e.preventDefault();
+    goTo(0);
+  } else if (e.key === 'End') {
+    e.preventDefault();
+    goTo(totalSlides - 1);
+  } else if (e.key === 't' || e.key === 'T') {
+    toggleTheme();
+  } else if (e.key === 'l' || e.key === 'L') {
+    toggleLang();
+  } else if (e.key === 'm' || e.key === 'M') {
+    toggleMode();
+  } else if (e.key === 'n' || e.key === 'N') {
+    e.preventDefault();
+    openPresenter();
+  } else if ((e.key === 'p' || e.key === 'P') && HAS_PARTS && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    setParts(!showAllParts());
+  } else if (e.key === 'q' || e.key === 'Q') {
+    toggleQr();
+  } else if (e.key === 'Escape') {
+    toggleQr(false);
+  }
+});
+
+document.addEventListener('click', e => {
+  if (isIframe || isPresenter || isMobile()) return;   // mobile: only the bottom-bar arrows navigate
+  if (e.target.closest('button, a, input, iframe, .mknn-iframe-box, #glossary, #qr-overlay')) return;
+  const x = e.clientX / window.innerWidth;
+  if (x < 0.28) stepBackward(false);
+  else stepForward(false);
+});
+
+let touchStartX = 0;
+document.addEventListener('touchstart', e => {
+  if (!isIframe && !isPresenter) touchStartX = e.touches[0].clientX;
+}, { passive: true });
+document.addEventListener('touchend', e => {
+  if (isIframe || isPresenter || isMobile()) return;
+  const dx = e.changedTouches[0].clientX - touchStartX;
+  if (Math.abs(dx) > 50) {
+    if (dx < 0) stepForward(false);
+    else stepBackward(false);
+  }
+}, { passive: true });
+
+// Mobile bottom bar
+document.getElementById('mn-prev').addEventListener('click', e => { e.stopPropagation(); stepBackward(false); });
+document.getElementById('mn-next').addEventListener('click', e => { e.stopPropagation(); stepForward(false); });
+document.getElementById('mn-replay').addEventListener('click', e => {
+  e.stopPropagation();
+  const anim = getAnimForSlide(current);
+  if (anim) sendAnimCmd(anim, 'goto', anim.idx);
+});
+MOBILE_MQ.addEventListener('change', () => {
+  document.documentElement.classList.toggle('mobile', isMobile());
+  setLang(LANG, true);   // re-render top-bar labels (icon-only on mobile)
+});
+
+function readHash() {
+  const h = parseInt(location.hash.replace('#', ''), 10);
+  return (!isNaN(h) && h >= 1 && h <= totalSlides) ? h - 1 : 0;   // #4 = the slide whose counter says 04
+}
+window.addEventListener('hashchange', () => goTo(readHash()));
+
+// Presenter View helpers
+function openPresenter() {
+  if (isPresenter) return;
+  const w = window.open(
+    location.pathname + '?presenter=1' + location.hash,
+    'deck-presenter',
+    'width=1140,height=800,scrollbars=yes,resizable=yes'
+  );
+  if (w) w.focus();
+}
+document.getElementById('presenter-btn').addEventListener('click', e => {
+  e.stopPropagation();
+  openPresenter();
+});
+
+function getSlideTitle(slide) {
+  if (!slide) return UI[LANG].end;
+  const h = slide.querySelector('h2, h1, h3');
+  if (h) return h.textContent.trim().replace(/\s+/g, ' ');
+  return slide.dataset.section || 'Slide';
+}
+
+function renderPresenter() {
+  if (!isPresenter) return;
+  const slide = slides[current];
+  const next = slides[current + 1];
+  const lbl = sectionLabel(slide.dataset.section || 'setup');
+  document.querySelector('#presenter-view .pv-counter').innerHTML =
+    `<span class="cur">${pad(current + 1)}</span> / ${pad(totalSlides)}`;
+  document.querySelector('#presenter-view .pv-title').textContent = getSlideTitle(slide);
+  document.querySelector('#presenter-view .pv-section').innerHTML =
+    `<span class="num">${lbl.num}</span> ${lbl.name}`;
+  const aside = slide.querySelector('aside.notes');
+  const notesEl = document.querySelector('#presenter-view .pv-notes');
+  notesEl.innerHTML = aside ? aside.innerHTML : `<p><em>${UI[LANG].noNotes}</em></p>`;
+  notesEl.scrollTop = 0;
+  document.querySelector('#presenter-view .pv-next b').textContent =
+    next ? getSlideTitle(next) : UI[LANG].end;
+}
+
+if (channel) {
+  channel.onmessage = e => {
+    if (!e.data) return;
+    if (e.data.type === 'goto' && e.data.slide !== current) {
+      suppressBroadcast = true;
+      goTo(e.data.slide);
+      suppressBroadcast = false;
+    } else if (e.data.type === 'lang' && e.data.lang !== LANG) {
+      setLang(e.data.lang, true);
+    } else if (e.data.type === 'mode' && e.data.mode !== currentMode) {
+      setMode(e.data.mode, true);
+    } else if (e.data.type === 'request-state' && !isPresenter) {
+      channel.postMessage({ type: 'goto', slide: current });
+    }
+  };
+}
+
+function updateClocks() {
+  if (!isPresenter) return;
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  document.querySelector('.pv-clock .val.time').textContent = `${hh}:${mm}`;
+  if (presenterStart === null) presenterStart = Date.now();
+  const sec = Math.floor((Date.now() - presenterStart) / 1000);
+  const em = String(Math.floor(sec / 60)).padStart(2, '0');
+  const es = String(sec % 60).padStart(2, '0');
+  document.querySelector('.pv-clock .val.elapsed').textContent = `${em}:${es}`;
+}
+
+EMBEDDED_ANIMS.forEach(anim => {
+  if (anim.iframe) {
+    anim.iframe.addEventListener('load', () => {
+      if (isPresenter) return;
+      if (showAllParts()) sendAnimCmd(anim, 'end');
+      else if (current === anim.slideIdx && getAnimForSlide(current) === anim) sendAnimCmd(anim, 'goto', anim.idx);
+    });
+  }
+});
+
+
+// ---- Per-slide QR code (desktop): scan to open the current slide on the blog ----
+// Set SLIDE_LINK to this deck's public URL once it is published; while empty, no QR is shown.
+const SLIDE_LINK = '';   // e.g. 'https://USER.github.io/REPO/' — empty keeps the QR feature off
+const qrBtn = document.getElementById('slide-qr');
+const qrOverlay = document.getElementById('qr-overlay');
+function slideUrl(i) { return SLIDE_LINK + '#' + (i + 1); }
+function qrSvg(text) {
+  const qr = qrcode(0, 'L');
+  qr.addData(text);
+  qr.make();
+  const n = qr.getModuleCount(), q = 2;
+  let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + q},${r + q}h1v1h-1z`;
+  return `<svg viewBox="0 0 ${n + 2 * q} ${n + 2 * q}" shape-rendering="crispEdges"><path d="${d}" fill="#111"/></svg>`;
+}
+// Only on the title slide, the live-animation slide
+const QR_SLIDES = new Set(slides.map((s, i) => s.hasAttribute('data-qr') ? i : -1).filter(i => i >= 0));
+let qrFor = -1;
+function updateSlideQr() {
+  if (!SLIDE_LINK || typeof qrcode === 'undefined' || isIframe || isPresenter) return;   // offline: no QR
+  const show = QR_SLIDES.has(current);
+  qrBtn.classList.toggle('ready', show);
+  if (!show) { toggleQr(false); return; }
+  if (qrFor !== current) {
+    qrFor = current;
+    const svg = qrSvg(slideUrl(current));
+    qrBtn.innerHTML = svg;
+    qrOverlay.querySelector('.qr-big').innerHTML = svg;
+  }
+  qrOverlay.querySelector('.qr-cap').textContent =
+    `${UI[LANG].slide} ${pad(current + 1)} · ${slideUrl(current).replace(/^https:\/\//, '')}`;
+}
+function toggleQr(force) {
+  const open = force === undefined ? !qrOverlay.classList.contains('open') : force;
+  qrOverlay.classList.toggle('open', open && qrBtn.classList.contains('ready'));
+}
+qrBtn.addEventListener('click', e => { e.stopPropagation(); toggleQr(true); });
+qrOverlay.addEventListener('click', e => { e.stopPropagation(); toggleQr(false); });
+
+// ---- Language switching ----
+function setLang(l, fromBroadcast) {
+  LANG = l === 'pl' ? 'pl' : 'en';
+  localStorage.setItem('prh-lang', LANG);
+  document.documentElement.setAttribute('lang', LANG);
+  i18nEls.forEach(el => {
+    const k = el.dataset.i18n;
+    el.innerHTML = (LANG === 'pl' && PL[k] !== undefined) ? PL[k] : el._en;
+  });
+  // Chrome
+  document.getElementById('glossary-btn').textContent = chromeLabel(UI[LANG].glossary);
+  document.getElementById('presenter-btn').textContent = UI[LANG].notes;
+  document.getElementById('lang-toggle').textContent = chromeLabel(UI[LANG].lang);
+  document.getElementById('mn-replay').textContent = UI[LANG].replay;
+  document.getElementById('g-search').placeholder = UI[LANG].search;
+  document.querySelector('#presenter-view .pv-next').firstChild.nodeValue = UI[LANG].next + ' ';
+  document.querySelector('#presenter-view .pv-clock .lab').textContent = UI[LANG].elapsed;
+  document.querySelectorAll('#presenter-view .pv-clock .lab')[1].textContent = UI[LANG].clock;
+  if (isPresenter) document.title = UI[LANG].presenterTitle;
+  updateThemeButton();
+  updateModeButton();
+  // Embedded animations are separate documents: reload them with ?lang=
+  EMBEDDED_ANIMS.forEach(anim => {
+    if (!anim.iframe) return;
+    const base = ANIM_SRC[anim.iframe.id];
+    const want = LANG === 'pl' ? base + (base.includes('?') ? '&' : '?') + 'lang=pl' : base;
+    if (anim.iframe.getAttribute('src') !== want) anim.iframe.setAttribute('src', want);
+    updateAnimPill(anim);
+  });
+  updateChrome();
+  renderPresenter();
+  if (channel && !fromBroadcast) channel.postMessage({ type: 'lang', lang: LANG });
+}
+function toggleLang() { if (!Object.keys(PL).length) return; setLang(LANG === 'pl' ? 'en' : 'pl'); }
+document.getElementById('lang-toggle').addEventListener('click', e => { e.stopPropagation(); toggleLang(); });
+
+// Init
+slides[0].classList.remove('active');
+current = readHash();
+slides[current].classList.add('active');
+updateChrome();
+
+if (isIframe) {
+  document.documentElement.classList.add('in-iframe');
+}
+if (!Object.keys(PL).length) { LANG = 'en'; document.getElementById('lang-toggle').hidden = true; }   // no translation file loaded
+setLang(LANG, true);   // apply the saved / requested language (also sets button labels)
+if (isPresenter) {
+  document.documentElement.classList.add('presenter-mode');
+  document.title = UI[LANG].presenterTitle;
+  renderPresenter();
+  if (channel) channel.postMessage({ type: 'request-state' });
+  updateClocks();
+  setInterval(updateClocks, 1000);
+}
+// Animations that finished loading before this script ran missed their cue: start the visible one now
+if (!isPresenter) { const a0 = getAnimForSlide(current); if (showAllParts()) EMBEDDED_ANIMS.forEach(x => sendAnimCmd(x, 'end')); else if (a0) sendAnimCmd(a0, 'goto', a0.idx); }
+</script>
+</body>
+</html>

@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The on-policy stall: no successes means no gradient</title>
+<!--
+  STEPPED ANIMATION TEMPLATE for the deck (iframe on a slide).
+
+  Contract with index.html (do not change the message shapes):
+    deck -> iframe  {type:'anim-cmd', action:'goto', index:k}   play step k from its start, then hold its last frame
+                    {type:'anim-cmd', action:'toggle-play'}     pause / resume (standalone use)
+                    {type:'anim-cmd', action:'query'}           reply with the current state
+    iframe -> deck  {type:'anim-state', id, index:k, total:N}   sent whenever the visible step changes
+                    {type:'anim-key', id, key, shiftKey}        forwarded keystrokes (the iframe steals focus on click)
+  The deck iframe must carry data-anim-total="N" data-anim-id="<id>" and src=".../anim-template.html?pause&id=<id>".
+  ?pause  = deck-controlled (frozen at step 0 until told to go). Without it the animation loops on its own.
+
+  HOW TO ADAPT: edit only STEPS and build(). Each step's draw(S, u) is a PURE function of progress u in [0,1];
+  the engine renders steps before the current one at u=1 and later ones at u=0, so stepping backwards just works.
+  Keep the stage white (the deck frames it in white in both themes), the accent colors below, and <= ~7 steps.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root { --accent:#1F7F3A; --amber:#A85B22; --blue:#3B6896; --red:#BF3B3B;
+        --text:#222220; --dim:#4D4D48; --muted:#66665F; --line:#C5C5BC; --wash:#F2F2EE; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; color: var(--dim);
+  font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+figure { margin: 0; height: 100%; display: flex; flex-direction: column; padding: 12px 18px 10px; }
+.stage { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.stage svg { width: 100%; height: 100%; display: block; font-family: inherit; }
+.bar { display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.pill { font: inherit; font-size: 13px; line-height: 1; padding: 5px 11px 5px 5px; border: 1px solid #d5d9df;
+  border-radius: 999px; background: #fff; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }
+.pill .n { width: 18px; height: 18px; border-radius: 50%; background: #eee; font-size: 11px; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center; }
+.pill.on { border-color: var(--accent); color: var(--text); }
+.pill.on .n { background: var(--accent); color: #fff; }
+/* Floating playback bar. Standalone: always visible. Embedded in the deck: appears when the pointer is over the
+   animation (like the original talk), hidden on touch screens where the deck's own bottom bar has prev / replay / next. */
+.controls { position: fixed; left: 0; right: 0; bottom: 0; height: 46px; z-index: 20; display: flex; align-items: center; justify-content: center; gap: 8px;
+  background: rgba(255,255,255,.94); border-top: 1px solid #e3e5e8; font: 500 13px/1 'DM Mono', ui-monospace, monospace; }
+.controls button { font: inherit; color: var(--text); background: #f4f5f6; border: 1px solid #d5d9df; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+.controls button:hover { background: #e9ebed; }
+.controls .pos { min-width: 52px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+.controls .speed { display: flex; align-items: center; gap: 8px; margin-left: 8px; color: var(--muted); }
+.controls .speed input { width: 96px; accent-color: #444; cursor: pointer; }
+.controls .speed output { min-width: 34px; color: var(--text); }
+.controls .hint { position: absolute; right: 14px; color: var(--muted); font-size: 11px; pointer-events: none; }
+html:not(.embedded) figure { padding-bottom: 56px; }
+html.embedded .controls { opacity: 0; transition: opacity .25s ease; }
+html.embedded:hover .controls { opacity: 1; }
+@media (max-width: 760px) { .controls .hint { display: none; } .controls .speed input { width: 64px; } }
+@media (hover: none), (pointer: coarse), (max-width: 560px) { html.embedded .controls { display: none; } }
+
+.cap p { margin: 0; }
+html.embedded figure { padding: 4px 6px 2px; }
+.cap { margin-top: 6px; font-size: 19px; line-height: 1.38; color: var(--text, #222220); min-height: 4.2em; }
+.cap code { font-size: .85em; } .cap sub { font-size: .72em; }
+html.embedded .pill { font-size: 12.5px; padding: 4px 9px 4px 4px; } html.embedded .bar { gap: 5px; margin-top: 4px; }
+html.embedded figure { padding: 28px 6px 0; }
+/* slim playback strip above the picture: always there, never covers anything */
+html.embedded .controls { left: auto; right: 4px; top: 0; bottom: auto; width: auto; height: 26px; gap: 5px; background: none; border: 0; opacity: .45; font-size: 11px; }
+html.embedded:hover .controls { opacity: 1; }
+html.embedded .controls button { padding: 4px 8px; border-radius: 6px; }
+html.embedded .controls .hint { display: none; } html.embedded .controls .speed { margin-left: 4px; gap: 5px; } html.embedded .controls .speed input { width: 64px; } html.embedded .controls .pos { min-width: 36px; }
+</style>
+</head>
+<body>
+<figure>
+  <div class="stage"><svg id="svg" viewBox="0 0 1200 505" role="img" aria-label="Eight failed rollouts, 98 percent chance all fail at a 1 in 500 success rate, zero advantage and zero update, and the BrowseComp-Plus comparison"></svg></div>
+  <div class="bar" id="bar"></div>
+  <div class="cap" id="cap"></div>
+</figure>
+
+<script>
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var Q = new URLSearchParams(location.search);
+  var DECK = Q.has('pause');                  // deck-controlled? (holds each step's last frame; standalone loops)
+  var ANIM_ID = Q.get('id') || 'method';      // must equal the iframe's data-anim-id
+  var embedded = window.parent && window.parent !== window;
+  if (embedded) document.documentElement.classList.add('embedded');
+
+  /* ---------- tiny helpers ---------- */
+  function mk(parent, tag, at) { var e = document.createElementNS(NS, tag); parent.appendChild(e); return set(e, at || {}); }
+  function set(e, at) { for (var k in at) e.setAttribute(k, at[k]); return e; }
+  function txt(parent, s, at) { var e = mk(parent, 'text', at); e.textContent = s; return e; }
+  function clamp(u) { return Math.min(1, Math.max(0, u)); }
+  function ease(u) { u = clamp(u); return u < .5 ? 4*u*u*u : 1 - Math.pow(-2*u + 2, 3) / 2; }
+  function seg(u, a, b) { return ease((u - a) / (b - a)); }       // progress of the sub-interval [a,b] of u
+
+  /* ---------- EDIT FROM HERE: steps ---------- */
+  var G = '#1F7F3A', RD = '#BF3B3B', AM = '#A85B22', INK = '#222220', DIM = '#4D4D48', LT = '#F2F2EE', BD = '#C5C5BC', BL = '#3B6EA5', YL = '#FFF4CC', YB = '#C9A227';
+  var ITEMS = [];
+  function add(step, g, a, b, out) { set(g, {opacity: out ? 1 : 0}); ITEMS.push({s: step, g: g, a: a == null ? 0 : a, b: b == null ? 1 : b, out: !!out}); return g; }
+  function drawStep(k, u) { ITEMS.forEach(function (it) { if (it.s !== k) return; if (it.f) { it.f(u); return; } if (it.out) set(it.g, {opacity: 1 - seg(u, 0, .15)});   /* always set, also at u = 0: otherwise the old picture stays hidden when going back */
+    else set(it.g, {opacity: seg(u, it.a, it.b)}); }); }
+  function mkSteps(arr) { return arr.map(function (a, i) { return {label: a[0], dur: Math.max(1.4, a[1] * 0.5), caption: a[2], draw: function (S, u) { drawStep(i, u); }}; }); }
+  function G0(p) { return mk(p, 'g', {}); }
+  function R(p, x, y, w, h, fill, stroke, rx, sw) { return mk(p, 'rect', {x: x, y: y, width: w, height: h, rx: rx == null ? 8 : rx, fill: fill || LT, stroke: stroke || BD, 'stroke-width': sw || 1.2}); }
+  function T(p, s, x, y, size, weight, fill, anchor) { return txt(p, s, {x: x, y: y, 'font-size': size || 17, 'font-weight': weight || 500, fill: fill || INK, 'text-anchor': anchor || 'start'}); }
+  function scolS(d) { return d < 2 ? G : d < 5 ? AM : RD; }
+  // ---- helpers for the flow-style animations ----
+  function steps2(arr) { return arr.map(function (a, i) { return {label: a[0], dur: a[1], caption: a[2], draw: function (S, u) { drawStep(i, u); }}; }); }   // durations as given
+  function addF(step, fn) { ITEMS.push({s: step, f: fn}); }                       // fn(u) runs on every render; must fully define what it touches
+  function op(e, o) { return set(e, {opacity: o}); }
+  function lin(u, a, b) { return clamp((u - a) / (b - a)); }
+  function mix(a, b, t) { return a + (b - a) * t; }
+  function along(pts, t) { var L = [], tot = 0, i; for (i = 1; i < pts.length; i++) { var l = Math.hypot(pts[i][0] - pts[i-1][0], pts[i][1] - pts[i-1][1]); L.push(l); tot += l; } var d = t * tot; for (i = 0; i < L.length; i++) { if (d <= L[i] || i === L.length - 1) { var q = L[i] ? d / L[i] : 0; return [mix(pts[i][0], pts[i+1][0], q), mix(pts[i][1], pts[i+1][1], q)]; } d -= L[i]; } }
+  function packet(step, parent, pts, a, b, color, r) { var c = mk(parent, 'circle', {r: r || 7, fill: color, opacity: 0}); addF(step, function (u) { var t = (u - a) / (b - a), on = t > 0 && t < 1; if (on) { var p = along(pts, ease(t)); set(c, {cx: p[0], cy: p[1]}); } op(c, on ? 1 : 0); }); return c; }
+  function wire(parent, pts, color, dash) { return mk(parent, 'path', {d: 'M ' + pts.map(function (p) { return p.join(' '); }).join(' L '), fill: 'none', stroke: color || BD, 'stroke-width': 2, 'stroke-dasharray': dash || 'none'}); }
+  function box(p, x, y, w, h, title, sub, color, fill) { R(p, x, y, w, h, fill || '#FAFAF7', color, 12, 2); T(p, title, x + w / 2, y + (sub ? h / 2 - 4 : h / 2 + 6), 18, 700, color, 'middle'); if (sub) T(p, sub, x + w / 2, y + h / 2 + 18, 14, 500, DIM, 'middle'); }
+  function f2(x) { return x.toFixed(2); }
+  // text with a subscript: setSub(el, 'G_{jump} so far')
+  function setSub(e, str) { while (e.firstChild) e.removeChild(e.firstChild); var fs = +e.getAttribute('font-size'), low = false; str.split(/(_\{[^}]*\})/).forEach(function (q) { if (!q) return; var is = q.slice(0, 2) === '_{', t = document.createElementNS('http://www.w3.org/2000/svg', 'tspan'); t.textContent = is ? q.slice(2, -1) : q; if (is) { t.setAttribute('font-size', fs * .72); t.setAttribute('dy', fs * .22); low = true; } else if (low) { t.setAttribute('dy', -fs * .22); low = false; } e.appendChild(t); }); return e; }
+  function TS(p, str, x, y, size, weight, fill, anchor) { return setSub(T(p, '', x, y, size, weight, fill, anchor), str); }
+  var STEPS = mkSteps([
+    ['Sample 8 rollouts', 3.6, '<p>Standard RL (GRPO) samples several rollouts from the student and rewards the correct ones. Here the student has a 1% chance of solving this problem.</p>'],
+    ['All eight fail', 4.0, '<p>Eight attempts all fail with probability 0.99<sup>8</sup> \u2248 92%. The harder the prompt, the closer this gets to 100%.</p>'],
+    ['No gradient', 4.4, '<p>GRPO compares each rollout with the group average. If every reward is 0, every advantage is 0, so the update is zero: <b>compute spent, nothing learned</b>.</p>'],
+    ['What the paper saw', 4.4, '<p>On BrowseComp-Plus, GRPO stays below 10% recall over 32K rollouts, while PRL exceeds 20% within 18K (the paper\u2019s Fig. 1c and text). The next pitfalls explain why the obvious ways of using the answer key also struggle.</p>']
+  ]);
+  function build(svg0) {
+    var OLD = G0(svg0), svg = OLD, NEW = svg0;
+    var g = add(0, G0(svg), 0, .3); T(g, 'Student\u2019s chance of solving this problem: 1 in 500', 20, 36, 20, 700, BL);
+    for (var i = 0; i < 8; i++) { g = add(0, G0(svg), .2 + i * .08, .4 + i * .08); var x = 20 + i * 145; R(g, x, 60, 128, 120, '#fff', BD, 10); T(g, 'rollout ' + (i + 1), x + 64, 88, 15, 500, DIM, 'middle'); }
+    for (var j = 0; j < 8; j++) { g = add(1, G0(svg), j * .09, .2 + j * .09); var x2 = 20 + j * 145; R(g, x2, 60, 128, 120, '#FDECEC', RD, 10, 2); T(g, '\u2717', x2 + 64, 150, 48, 700, RD, 'middle'); }
+    g = add(1, G0(svg), .6, 1); R(g, 20, 210, 560, 46, '#fff', BD); R(g, 20, 210, 560 * .984, 46, '#F4C7C7', RD); T(g, 'all 8 fail: 98%', 36, 240, 19, 700, RD); T(g, 'at least one succeeds: 2%', 590, 240, 16, 500, DIM);
+    g = add(2, G0(svg), 0, .4); T(g, 'rewards', 20, 306, 16, 600, DIM); T(g, 'average', 20, 350, 16, 600, DIM); T(g, 'advantage', 20, 394, 16, 600, DIM);
+    for (var m = 0; m < 8; m++) { g = add(2, G0(svg), .2 + m * .05, .5 + m * .05); var x3 = 190 + m * 125; T(g, '0', x3, 306, 20, 700, DIM, 'middle'); T(g, '0 \u2212 0 = 0', x3, 394, 17, 700, RD, 'middle'); }
+    g = add(2, G0(svg), .4, .8); T(g, 'mean = 0', 190, 350, 18, 700, DIM);
+    g = add(2, G0(svg), .8, 1); R(g, 20, 424, 1160, 62, '#FDECEC', RD, 10, 1.6); T(g, 'zero advantage \u2192 zero update \u2192 no learning from this prompt', 600, 463, 22, 700, RD, 'middle');
+    add(3, OLD, 0, .35, true); var LOW = G0(NEW); set(LOW, {transform: 'translate(0,-130)'}); svg = LOW;
+    g = add(3, G0(svg), .1, .5); T(g, 'Search task: share of the right documents found', 40, 240, 18, 700, INK);
+    g = add(3, G0(svg), .3, .8); R(g, 40, 270, 1120, 40, '#fff', BD); R(g, 40, 270, 1120 * .31, 40, '#F4C7C7', RD); T(g, 'GRPO: below 10% after 32,000 attempts', 56, 297, 17, 600, RD);
+    g = add(3, G0(svg), .5, 1); R(g, 40, 330, 1120, 40, '#fff', BD); R(g, 40, 330, 1120 * .62, 40, '#BFE3C8', G); T(g, 'PRL: above 20% within 18,000 attempts, counting the teacher\u2019s', 56, 357, 17, 600, G);
+    g = add(3, G0(svg), .7, 1); T(g, 'Bars are drawn schematically; only the two thresholds above come from the paper.', 40, 410, 14, 500, DIM);
+    return {};
+  }
+
+  var TEXT = [["Eight attempts", "<p>The student attempts the same problem eight times. Suppose it solves problems like this once in 500 tries.</p>"], ["All fail", "<p>All eight attempts fail about 98% of the time (0.998<sup>8</sup>). So for almost every batch on this problem, there is no success to reinforce.</p>"], ["Nothing to learn", "<p>Each attempt is compared with the group average. Every grade is 0, so the average is 0 and every difference is 0. The model does not change: compute spent, nothing learned.</p>"], ["In the paper", "<p>In the paper\u2019s search task, where the model must find documents to answer a question, GRPO still finds fewer than 10% of them after 32,000 attempts. PRL passes 20% within 18,000.</p>"]], DUR = [];
+  STEPS = TEXT.map(function (a, i) { return {label: a[0], caption: a[1], dur: DUR[i] || (STEPS[i] ? STEPS[i].dur : 2.4), draw: function (S, u) { drawStep(i, u); }}; });
+
+  /* ---------- to here; below is the engine, leave as is ---------- */
+
+  var svg = document.getElementById('svg'), bar = document.getElementById('bar'), cap = document.getElementById('cap');
+  var S = build(svg), N = STEPS.length, k = 0, u = 0, paused = false, speed = 1, raf = null, last = null, hold = 0, notified = -1;
+
+  STEPS.forEach(function (s, i) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'pill';
+    b.innerHTML = '<span class="n">' + (i + 1) + '</span>' + s.label;
+    b.onclick = function () { goto(i); };
+    bar.appendChild(b);
+    var c = document.createElement('div'); c.innerHTML = s.caption; c.hidden = true; c.dataset.step = i; cap.appendChild(c);
+  });
+  if (N < 2) bar.style.display = 'none';        // one step: the pill bar would only repeat the caption
+  // floating playback bar
+  var ctl = document.createElement('div'); ctl.className = 'controls';
+  ctl.innerHTML = '<button type="button" data-a="prev" title="Previous step (←)">◀ Prev</button>' +
+    '<button type="button" data-a="stop" title="Stop / play (space)">■ Stop</button>' +
+    '<button type="button" data-a="next" title="Next step (→)">Next ▶</button>' +
+    '<button type="button" data-a="replay" title="Replay this step (R)">↻ Replay</button>' +
+    '<span class="pos"></span>' +
+    '<label class="speed" title="Playback speed">speed <input type="range" min="0.25" max="2" step="0.25" value="1"><output>1×</output></label>' +
+    '<span class="hint">space · ← → · R</span>';
+  document.body.appendChild(ctl);
+  var stopBtn = ctl.querySelector('[data-a=stop]'), posEl = ctl.querySelector('.pos'), spIn = ctl.querySelector('input'), spOut = ctl.querySelector('output');
+  ctl.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var a = b.dataset.a;
+    if (a === 'prev') goto(k - 1); else if (a === 'next') goto(k + 1); else if (a === 'replay') goto(k); else if (a === 'stop') toggle();
+  });
+  spIn.oninput = function () { speed = Number(spIn.value); spOut.textContent = speed + '×'; };
+
+  function render() {
+    STEPS.forEach(function (s, j) { s.draw(S, j < k ? 1 : j === k ? u : 0); });
+    Array.prototype.forEach.call(bar.querySelectorAll('.pill'), function (b, j) { b.classList.toggle('on', j === k); });
+    Array.prototype.forEach.call(cap.children, function (c, j) { c.hidden = j !== k; });
+    posEl.textContent = (k + 1) + ' / ' + N;
+    if (k !== notified) { notified = k; notify(); }
+  }
+  function notify() {
+    if (embedded) parent.postMessage({type: 'anim-state', id: ANIM_ID, index: k, total: N}, '*');
+  }
+  function tick(now) {
+    if (last !== null) {
+      var dt = Math.min(.1, (now - last) / 1000) * speed;
+      if (paused) { raf = null; last = null; return; }
+      if (u < 1) u = Math.min(1, u + dt / STEPS[k].dur);
+      else if (!DECK) { hold += dt; if (hold > 1.4) { hold = 0; k = (k + 1) % N; u = 0; } }   // standalone loop
+      else { raf = null; last = null; render(); return; }                                                // deck: hold last frame
+    }
+    last = now; render(); raf = requestAnimationFrame(tick);
+  }
+  function run() { if (!raf) { last = null; raf = requestAnimationFrame(tick); } }
+  function goto(i) { var nk = Math.max(0, Math.min(N - 1, i | 0)); u = nk < k ? 1 : 0; k = nk; hold = 0; render(); run(); }   // going back shows the finished step
+  function toggle() { paused = !paused; stopBtn.textContent = paused ? '▶ Play' : '■ Stop'; if (!paused) run(); }
+
+  addEventListener('message', function (e) {
+    var d = e.data; if (!d || d.type !== 'anim-cmd') return;
+    if (d.action === 'goto') goto(Number(d.index) || 0);
+    else if (d.action === 'toggle-play') toggle();
+    else if (d.action === 'replay') goto(k);
+    else if (d.action === 'end') { k = N - 1; u = 1; hold = 0; raf = null; last = null; render(); }   // finished frame, no playback (deck 'show all parts')
+    else if (d.action === 'query') { notified = -1; render(); }
+  });
+  addEventListener('keydown', function (e) {                       // forward navigation keys to the deck
+    if (e.key === 'r' || e.key === 'R') { e.preventDefault(); goto(k); return; }
+    if (!embedded && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); goto(k + (e.key === 'ArrowRight' ? 1 : -1)); return; }
+    if (embedded && ['ArrowRight','ArrowLeft','t','T','n','N','l','L','m','M','g','G','s','S','p','P'].indexOf(e.key) >= 0) {
+      e.preventDefault(); parent.postMessage({type: 'anim-key', id: ANIM_ID, key: e.key, shiftKey: e.shiftKey}, '*');
+    } else if (e.key === ' ') { e.preventDefault(); toggle(); }
+  });
+
+  window.__goto = goto;                                            // handy for screenshot scripts
+  render(); if (!DECK) run();
+  if (embedded) parent.postMessage({type: 'anim-ready', id: ANIM_ID}, '*');   // tell the deck we can play now (it may have missed our load event)
+})();
+</script>
+</body>
+</html>

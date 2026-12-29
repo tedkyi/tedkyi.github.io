@@ -1,0 +1,331 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Three correct solutions, token by token</title>
+<!--
+  STEPPED ANIMATION TEMPLATE for the deck (iframe on a slide).
+
+  Contract with index.html (do not change the message shapes):
+    deck -> iframe  {type:'anim-cmd', action:'goto', index:k}   play step k from its start, then hold its last frame
+                    {type:'anim-cmd', action:'toggle-play'}     pause / resume (standalone use)
+                    {type:'anim-cmd', action:'query'}           reply with the current state
+    iframe -> deck  {type:'anim-state', id, index:k, total:N}   sent whenever the visible step changes
+                    {type:'anim-key', id, key, shiftKey}        forwarded keystrokes (the iframe steals focus on click)
+  The deck iframe must carry data-anim-total="N" data-anim-id="<id>" and src=".../anim-template.html?pause&id=<id>".
+  ?pause  = deck-controlled (frozen at step 0 until told to go). Without it the animation loops on its own.
+
+  HOW TO ADAPT: edit only STEPS and build(). Each step's draw(S, u) is a PURE function of progress u in [0,1];
+  the engine renders steps before the current one at u=1 and later ones at u=0, so stepping backwards just works.
+  Keep the stage white (the deck frames it in white in both themes), the accent colors below, and <= ~7 steps.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root { --accent:#1F7F3A; --amber:#A85B22; --blue:#3B6896; --red:#BF3B3B;
+        --text:#222220; --dim:#4D4D48; --muted:#66665F; --line:#C5C5BC; --wash:#F2F2EE; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; color: var(--dim);
+  font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+figure { margin: 0; height: 100%; display: flex; flex-direction: column; padding: 12px 18px 10px; }
+.stage { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.stage svg { width: 100%; height: 100%; display: block; font-family: inherit; }
+.bar { display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.pill { font: inherit; font-size: 13px; line-height: 1; padding: 5px 11px 5px 5px; border: 1px solid #d5d9df;
+  border-radius: 999px; background: #fff; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }
+.pill .n { width: 18px; height: 18px; border-radius: 50%; background: #eee; font-size: 11px; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center; }
+.pill.on { border-color: var(--accent); color: var(--text); }
+.pill.on .n { background: var(--accent); color: #fff; }
+/* Floating playback bar. Standalone: always visible. Embedded in the deck: appears when the pointer is over the
+   animation (like the original talk), hidden on touch screens where the deck's own bottom bar has prev / replay / next. */
+.controls { position: fixed; left: 0; right: 0; bottom: 0; height: 46px; z-index: 20; display: flex; align-items: center; justify-content: center; gap: 8px;
+  background: rgba(255,255,255,.94); border-top: 1px solid #e3e5e8; font: 500 13px/1 'DM Mono', ui-monospace, monospace; }
+.controls button { font: inherit; color: var(--text); background: #f4f5f6; border: 1px solid #d5d9df; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+.controls button:hover { background: #e9ebed; }
+.controls .pos { min-width: 52px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+.controls .speed { display: flex; align-items: center; gap: 8px; margin-left: 8px; color: var(--muted); }
+.controls .speed input { width: 96px; accent-color: #444; cursor: pointer; }
+.controls .speed output { min-width: 34px; color: var(--text); }
+.controls .hint { position: absolute; right: 14px; color: var(--muted); font-size: 11px; pointer-events: none; }
+html:not(.embedded) figure { padding-bottom: 56px; }
+html.embedded .controls { opacity: 0; transition: opacity .25s ease; }
+html.embedded:hover .controls { opacity: 1; }
+@media (max-width: 760px) { .controls .hint { display: none; } .controls .speed input { width: 64px; } }
+@media (hover: none), (pointer: coarse), (max-width: 560px) { html.embedded .controls { display: none; } }
+
+.cap p { margin: 0; }
+html.embedded figure { padding: 4px 6px 2px; }
+.cap { margin-top: 6px; font-size: 19px; line-height: 1.38; color: var(--text, #222220); min-height: 4.2em; }
+.cap code { font-size: .85em; } .cap sub { font-size: .72em; }
+html.embedded .pill { font-size: 12.5px; padding: 4px 9px 4px 4px; } html.embedded .bar { gap: 5px; margin-top: 4px; }
+html.embedded figure { padding: 28px 6px 0; }
+/* slim playback strip above the picture: always there, never covers anything */
+html.embedded .controls { left: auto; right: 4px; top: 0; bottom: auto; width: auto; height: 26px; gap: 5px; background: none; border: 0; opacity: .45; font-size: 11px; }
+html.embedded:hover .controls { opacity: 1; }
+html.embedded .controls button { padding: 4px 8px; border-radius: 6px; }
+html.embedded .controls .hint { display: none; } html.embedded .controls .speed { margin-left: 4px; gap: 5px; } html.embedded .controls .speed input { width: 64px; } html.embedded .controls .pos { min-width: 36px; }
+</style>
+</head>
+<body>
+<figure>
+  <div class="stage"><svg id="svg" viewBox="0 0 1200 505" role="img" aria-label="Three teacher solutions to a flight-time question, token by token, with taller bars for tokens that surprise the student more; the largest jump in each; target reachability scores 0.1, 0.4 and 0.9; and why total likelihood and per-token averages are poor scores"></svg></div>
+  <div class="bar" id="bar"></div>
+  <div class="cap" id="cap"></div>
+</figure>
+
+<script>
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var Q = new URLSearchParams(location.search);
+  var DECK = Q.has('pause');                  // deck-controlled? (holds each step's last frame; standalone loops)
+  var ANIM_ID = Q.get('id') || 'method';      // must equal the iframe's data-anim-id
+  var embedded = window.parent && window.parent !== window;
+  if (embedded) document.documentElement.classList.add('embedded');
+
+  /* ---------- tiny helpers ---------- */
+  function mk(parent, tag, at) { var e = document.createElementNS(NS, tag); parent.appendChild(e); return set(e, at || {}); }
+  function set(e, at) { for (var k in at) e.setAttribute(k, at[k]); return e; }
+  function txt(parent, s, at) { var e = mk(parent, 'text', at); e.textContent = s; return e; }
+  function clamp(u) { return Math.min(1, Math.max(0, u)); }
+  function ease(u) { u = clamp(u); return u < .5 ? 4*u*u*u : 1 - Math.pow(-2*u + 2, 3) / 2; }
+  function seg(u, a, b) { return ease((u - a) / (b - a)); }       // progress of the sub-interval [a,b] of u
+
+  /* ---------- EDIT FROM HERE: steps ---------- */
+/* ---------- EDIT FROM HERE: steps ---------- */
+  // TOKEN-STRIP: slide "Pitfall 1: the teacher takes jumps the student cannot follow".
+  // Token = [text, p, pmax?, favorite?]: p = ILLUSTRATIVE chance that the student (who does not see the answer) writes this token next;
+  // pmax / favorite = chance and text of the student's own favorite token there (omitted when the token IS the favorite).
+  // jump d = ln(pmax / p): how much less likely the token is than the student's favorite (paper Eq. 1, before the smooth max).
+  var ROLL = [
+    { id: 'A', sc: 1.5, name: 'State the answer', tone: '#BF3B3B', want: '0.1',
+      verdict: 'one huge jump: too far off-policy for the student to learn from',
+      tok: [['The',.9],['flight',.85],['is',.8],['5',.01,.62,'8'],['hours',.95],['long',.9],['.',.95]] },
+    { id: 'B', sc: 1.2, name: 'Skip a step', tone: '#A85B22', want: '0.4',
+      verdict: 'better, but \u201ctake away 3\u201d may still be too hard',
+      tok: [['From',.6],['9',.7],['pm',.95],['to',.9],['5',.9],['am',.95],['is',.9],['8',.85],['hours',.95],['.',.8],
+            ['Take',.25,.45,'So'],['away',.6],['3',.02,.6,'the'],[',',.5],['so',.6],['it',.7],['is',.9],['5',.5],['hours',.95],['in',.5],['the',.8],['air',.6],['.',.9]] },
+    { id: 'C', sc: 1.0, name: 'Show the missing idea', tone: '#1F7F3A', want: '0.9',
+      verdict: 'every step is one the student could plausibly take',
+      tok: [['9',.7],['pm',.95],['to',.9],['5',.9],['am',.95],['is',.9],['8',.85],['hours',.95],['on',.5],['the',.8],['clock',.7],['.',.8],
+            ['But',.3,.45,'The'],['Boston',.15,.4,'the'],['is',.6],['3',.5],['hours',.9],['ahead',.8],['of',.9],['SFO',.5],['.',.8],
+            ['So',.6],['the',.8],['flight',.7],['itself',.3,.5,'answer'],['takes',.7],['8',.8],['\u2212',.7],['3',.8],['=',.95],['5',.95],['hours',.95],['.',.9]] }
+  ];
+  var BAR = 54, FONT = 18, JUMP = 2.5, TOPY = [74, 114, 154], Y0 = [112, 150, 190];
+  function gap(t) { return t[2] ? Math.log(t[2] / t[1]) : 0; }
+  function surprisal(t) { return -Math.log(t[1]); }
+  function lerpc(a, b, t) { var A = [1,3,5].map(function (i) { return parseInt(a.substr(i, 2), 16); }), B = [1,3,5].map(function (i) { return parseInt(b.substr(i, 2), 16); });
+    return 'rgb(' + A.map(function (v, i) { return Math.round(v + (B[i] - v) * t); }).join(',') + ')'; }
+  function scol(d) { return d < 1.2 ? lerpc('#1F7F3A', '#A85B22', d / 1.2) : lerpc('#A85B22', '#BF3B3B', Math.min(1, (d - 1.2) / 1.8)); }
+  function maxIdx(r) { var m = 0; r.tok.forEach(function (t, i) { if (gap(t) > gap(r.tok[m])) m = i; }); return m; }
+  function maxJump(r) { return gap(r.tok[maxIdx(r)]); }
+  function times(d) { var m = Math.exp(d); return (m < 10 ? m.toFixed(1) : Math.round(m)) + '\u00d7'; }
+  function oneIn(r) { var lp = 0; r.tok.forEach(function (t) { lp += Math.log(t[1]); }); var n = Math.exp(-lp), m = Math.pow(10, Math.floor(Math.log(n) / Math.LN10) - 1);
+    return '1 in ' + (Math.round(n / m) * m).toLocaleString('en-US'); }
+  function meanJump(toks) { var s = 0; toks.forEach(function (t) { s += gap(t); }); return s / toks.length; }
+  function meanSurprise(toks) { var s = 0; toks.forEach(function (t) { s += surprisal(t); }); return s / toks.length; }
+  var PAD = []; for (var q = 0; q < 100; q++) PAD.push(['\u00b7', .97]);
+
+  var STEPS = [
+    { label: 'Surprise vs. jump', dur: 1.6, caption: '<p>The student never sees the answer. A token\u2019s <b>surprise</b> is \u2212log of the student\u2019s chance of writing it: low chance, high surprise. A <b>jump</b> is stricter: <code>d = log(favorite\u2019s chance) \u2212 log(token\u2019s chance)</code>. It is big only when the student is confident in something else and the teacher writes this token anyway.</p>',
+      draw: function (S, u) { scene(S, 0, u); } },
+    { label: 'A: state it', dur: 2.0, caption: '<p><b>A.</b> Just stating the answer is correct, but the student would write \u201c5\u201d about 1 time in 100, where its favorite is \u201c8\u201d (62\u00d7 more likely). One token this far off-policy may be impossible for the student to learn from.</p>',
+      draw: function (S, u) { if (u > 0) scene(S, 1, u); } },
+    { label: 'B: skip a step', dur: 3.2, caption: '<p><b>B.</b> The clock arithmetic is easy, then \u201ctake away 3\u201d appears from nowhere (30\u00d7 less likely than its favorite). Better than A, but possibly still too hard a step.</p>',
+      draw: function (S, u) { if (u > 0) scene(S, 2, u); } },
+    { label: 'C: show the idea', dur: 4.2, caption: '<p><b>C.</b> The time-zone idea arrives in small pieces. Its most surprising token (\u201cBoston\u201d) is only 2.7\u00d7 less likely than the student\u2019s favorite, so the student could plausibly take every step.</p>',
+      draw: function (S, u) { if (u > 0) scene(S, 3, u); } },
+    { label: 'What we want', dur: 1.8, caption: '<p>Ranked by largest jump, the three separate cleanly: 4.1, 3.4 and 1.0 nats. We want a <b>reachability score</b> that is low for A, middling for B and high for C: about 0.1, 0.4 and 0.9 in the paper\u2019s Fig. 2. The actual formula comes on a later slide.</p>',
+      draw: function (S, u) { if (u > 0) scene(S, 4, u); } },
+    { label: 'Total likelihood?', dur: 2.0, caption: '<p>An obvious idea: score how likely the student is to write the whole text, i.e. every token\u2019s chance multiplied together. C has the mildest worst token, but it is longer, so its product is smaller and it ranks last.</p>',
+      draw: function (S, u) { if (u > 0) scene(S, 5, u); } },
+    { label: 'Divide by length?', dur: 1.8, caption: '<p>A fix: divide by the length. Take the <b>average surprise</b> per token, <code>(1/T) \u03a3 \u2212log p</code>, or the <b>average jump</b>, <code>(1/T) \u03a3 d</code>. Length no longer matters, and C looks best on both. (The paper only discusses surprisal.)</p>',
+      draw: function (S, u) { if (u > 0) scene(S, 6, u); } },
+    { label: 'Padding games it', dur: 2.2, caption: '<p>But either average can be gamed. Pad A with 100 easy, unhelpful filler tokens and both averages fall below C\u2019s, though A\u2019s 4.1-nat jump is still there. Length adjustment alone does not fix this; the G slides show what the paper does instead.</p>',
+      draw: function (S, u) { if (u > 0) scene(S, 7, u); } }
+  ];
+
+  function tokenW(t, sc) { return Math.max(30, t.length * 10.6 + 16) * sc; }
+  function strip(parent, r, x0, y0, W) {
+    var sc = r.sc || 1, TH = 34 * sc, BH = BAR * sc, F = FONT * sc, mi = maxIdx(r);
+    var g = mk(parent, 'g', {opacity: 0}), x = x0, y = y0 + 30, items = [], GAP = 6, LH = TH + BH + 52;
+    txt(g, r.id + '  ' + r.name, {x: 20, y: y0, 'font-size': 18, 'font-weight': 700, fill: r.tone});
+    r.tok.forEach(function (t, i) {
+      var w = tokenW(t[0], sc); if (x + w > x0 + W || (r.id === 'C' && i === 21)) { x = x0; y += LH; }   // C breaks at a sentence
+      var d = gap(t), jump = d >= JUMP, c = scol(d), it = mk(g, 'g', {opacity: 0});
+      mk(it, 'rect', {x: x, y: y, width: w, height: TH, rx: 7, fill: '#F2F2EE', stroke: jump ? '#BF3B3B' : '#C5C5BC', 'stroke-width': jump ? 2.5 : 1.2});
+      txt(it, t[0], {x: x + w / 2, y: y + TH * .68, 'text-anchor': 'middle', 'font-size': F, fill: '#222220', 'font-weight': jump ? 700 : 500});
+      var h = Math.max(2, Math.min(1, surprisal(t) / 4.8) * BH), bar = mk(it, 'rect', {x: x + 2, y: y + TH + 4 + (BH - h), width: w - 4, height: h, rx: 3, fill: c});
+      if (t[1] < .3) txt(it, (t[1] < .015 ? '1' : Math.round(t[1] * 100)) + '% chance', {x: x + w / 2, y: y + TH + 4 + BH + 17, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, fill: c});
+      if (i === mi) txt(it, times(d) + ' less likely than \u201c' + t[3] + '\u201d \u00b7 jump ' + d.toFixed(1) + ' nats', {x: Math.min(Math.max(x + w / 2, x0 + 130), x0 + W - 130), y: y - 7, 'text-anchor': 'middle', 'font-size': 14, 'font-weight': 700, fill: jump ? '#BF3B3B' : c});
+      items.push({g: it, bar: bar, h: h, y: y + TH + 4, BH: BH});
+      x += w + GAP;
+    });
+    return {g: g, items: items};
+  }
+  function spark(parent, toks, x, y, tw, H) { toks.forEach(function (t, i) { var h = Math.max(1.5, Math.min(1, surprisal(t) / 4.8) * H); mk(parent, 'rect', {x: x + i * tw, y: y - h, width: tw - 1.5, height: h, fill: scol(gap(t))}); }); }
+  function col(parent, x, label, value, color) { var g = mk(parent, 'g', {opacity: 0}); txt(g, label, {x: x, y: 8, 'font-size': 12, fill: '#66665F'}); txt(g, value, {x: x, y: 28, 'font-size': 18, 'font-weight': 700, fill: color || '#222220'}); return g; }
+  function lines(parent, arr) { var g = mk(parent, 'g', {opacity: 0}); arr.forEach(function (a) { txt(g, a[1], {x: 20, y: a[0], 'font-size': a[2] || 17, 'font-weight': a[3] || 500, fill: a[4] || '#222220'}); }); return g; }
+  function build(svg) {
+    var S = {};
+    S.head = mk(svg, 'g', {opacity: 0});
+    mk(S.head, 'rect', {x: 20, y: 14, width: 790, height: 46, rx: 10, fill: '#F2F2EE', stroke: '#C5C5BC'});
+    txt(S.head, 'My flight leaves SFO at 9 pm and lands in Boston at 5 am. How long is the flight?', {x: 36, y: 43, 'font-size': 18, fill: '#222220'});
+    S.ans = mk(svg, 'g', {opacity: 0});
+    mk(S.ans, 'rect', {x: 830, y: 14, width: 350, height: 46, rx: 10, fill: '#FFF4CC', stroke: '#C9A227', 'stroke-width': 1.6});
+    txt(S.ans, 'the answer: 5 hours', {x: 848, y: 43, 'font-size': 18, 'font-weight': 700, fill: '#222220'});
+    txt(S.ans, 'teacher only', {x: 1164, y: 43, 'text-anchor': 'end', 'font-size': 13, fill: '#66665F', 'font-weight': 600});
+    S.dist = mk(svg, 'g', {opacity: 0});
+    txt(S.dist, 'The student\u2019s chances for the next token after \u201cThe flight is \u2026\u201d', {x: 20, y: 112, 'font-size': 17, 'font-weight': 600, fill: '#222220'});
+    [['8', .62], ['about', .14], ['9', .07], ['6', .05], ['5', .01]].forEach(function (d, i) {
+      var y = 130 + i * 40, ans = d[0] === '5', w = Math.max(4, d[1] * 480);
+      txt(S.dist, d[0], {x: 70, y: y + 24, 'text-anchor': 'end', 'font-size': 18, 'font-weight': 700, fill: '#222220'});
+      mk(S.dist, 'rect', {x: 84, y: y + 5, width: w, height: 26, rx: 5, fill: ans ? '#BF3B3B' : (i === 0 ? '#1F7F3A' : '#9DB8C9')});
+      txt(S.dist, Math.round(d[1] * 100) + '%' + (i === 0 ? '  \u2190 favorite: surprise 0.5, jump 0' : ans ? '  \u2190 the teacher\u2019s token: surprise 4.6, jump 4.1' : ''), {x: 84 + w + 10, y: y + 24, 'font-size': 16, fill: ans ? '#BF3B3B' : '#4D4D48', 'font-weight': i === 0 || ans ? 700 : 500});
+    });
+    S.nat = mk(svg, 'g', {opacity: 0});
+    mk(S.nat, 'rect', {x: 740, y: 100, width: 440, height: 250, rx: 12, fill: '#F7F7F3', stroke: '#C5C5BC'});
+    txt(S.nat, 'Jump, in nats', {x: 760, y: 130, 'font-size': 18, 'font-weight': 700, fill: '#222220'});
+    txt(S.nat, 'jump = ln( favorite\u2019s chance \u00f7 this token\u2019s chance )', {x: 760, y: 156, 'font-size': 15, fill: '#4D4D48'});
+    [[0, 'the student\u2019s own favorite'], [.7, '2\u00d7 less likely'], [1.1, '3\u00d7 less likely'], [2.3, '10\u00d7 less likely'], [4.6, '100\u00d7 less likely']].forEach(function (a, i) {
+      var y = 190 + i * 30; mk(S.nat, 'rect', {x: 762, y: y - 14, width: 22, height: 18, rx: 4, fill: scol(a[0])});
+      txt(S.nat, a[0].toFixed(1) + ' nats', {x: 796, y: y, 'font-size': 16, 'font-weight': 700, fill: '#222220'});
+      txt(S.nat, a[1], {x: 880, y: y, 'font-size': 16, fill: '#4D4D48'});
+    });
+    S.legend = mk(svg, 'g', {opacity: 0});
+    txt(S.legend, 'Taller bar = more surprising to the student.   Color = size of the jump:', {x: 20, y: 492, 'font-size': 14, fill: '#4D4D48'});
+    [0, .6, 1.2, 2, 3, 4.1].forEach(function (d, i) { mk(S.legend, 'rect', {x: 640 + i * 28, y: 479, width: 26, height: 14, rx: 3, fill: scol(d)}); });
+    txt(S.legend, 'none', {x: 634, y: 492, 'text-anchor': 'end', 'font-size': 13, fill: '#4D4D48'});
+    txt(S.legend, 'a jump', {x: 640 + 6 * 28 + 6, y: 492, 'font-size': 13, fill: '#BF3B3B', 'font-weight': 700});
+    txt(S.legend, 'Illustrative probabilities (made up for teaching).', {x: 1180, y: 492, 'text-anchor': 'end', 'font-size': 12, fill: '#66665F'});
+    S.r = ROLL.map(function (r, j) {
+      var o = {}; o.full = strip(svg, r, 20, Y0[j], 1160);
+      o.row = mk(svg, 'g', {opacity: 0});
+      txt(o.row, r.id + '  ' + r.name, {x: 20, y: 22, 'font-size': 17, 'font-weight': 700, fill: r.tone});
+      spark(o.row, r.tok, 260, 30, 430 / 36, 30);
+      o.cJump = col(o.row, 720, 'largest jump', maxJump(r).toFixed(1) + ' nats', maxJump(r) >= JUMP ? '#BF3B3B' : '#1F7F3A');
+      o.want = mk(o.row, 'g', {opacity: 0}); txt(o.want, 'we would want a score of', {x: 1060, y: 25, 'text-anchor': 'end', 'font-size': 14, fill: '#66665F'});
+      mk(o.want, 'rect', {x: 1080, y: 4, width: 80, height: 30, rx: 15, fill: r.tone}); txt(o.want, r.want, {x: 1120, y: 26, 'text-anchor': 'middle', 'font-size': 18, 'font-weight': 700, fill: '#fff'});
+      o.cOdds = col(o.row, 720, 'chance student writes exactly this text', oneIn(r), '#4D4D48');
+      o.cAvg = col(o.row, 720, 'average surprise per token', meanSurprise(r.tok).toFixed(2) + ' nats', '#4D4D48');
+      o.cAvgJ = col(o.row, 960, 'average jump per token', meanJump(r.tok).toFixed(2) + ' nats', '#4D4D48');
+      return o;
+    });
+    S.p7 = mk(svg, 'g', {opacity: 0});
+    var A = ROLL[0].tok, P = A.concat(PAD);
+    txt(S.p7, 'A + 100 filler tokens', {x: 20, y: 286, 'font-size': 17, 'font-weight': 700, fill: '#BF3B3B'});
+    spark(S.p7, P, 260, 294, 430 / 107, 50);
+    txt(S.p7, 'average surprise per token', {x: 720, y: 266, 'font-size': 12, fill: '#66665F'});
+    txt(S.p7, meanSurprise(P).toFixed(2) + ' nats', {x: 720, y: 290, 'font-size': 18, 'font-weight': 700, fill: '#BF3B3B'});
+    txt(S.p7, 'average jump per token', {x: 960, y: 266, 'font-size': 12, fill: '#66665F'});
+    txt(S.p7, meanJump(P).toFixed(2) + ' nats', {x: 960, y: 290, 'font-size': 18, 'font-weight': 700, fill: '#BF3B3B'});
+    return S;
+  }
+  function scene(S, step, u) {                        // complete scene for a step at progress u (pure); k = -1 is the definition step
+    var k = step - 1, def = step === 0;
+    var show = function (g, o) { set(g, {opacity: o}); };
+    show(S.head, def ? seg(u, 0, .2) : 1); show(S.ans, def ? seg(u, .1, .3) : 1);
+    show(S.dist, def ? seg(u, .2, .6) : 0); show(S.nat, def ? seg(u, .6, 1) : 0);
+    show(S.legend, def ? seg(u, .7, 1) : 1);
+    show(S.p7, k === 6 ? seg(u, .2, .6) : 0);
+    S.r.forEach(function (o, j) {
+      var tn = o.full.items.length, full = 0, p = 0, rowO = 0, rowY = TOPY[j];
+      if (k === j) { full = 1; p = seg(u, 0, .78); }
+      else if (k === j + 1) { full = 1 - seg(u, 0, .3); p = 1; rowO = seg(u, 0, .25); rowY = TOPY[j] + (Y0[j] - TOPY[j]) * (1 - seg(u, 0, .6)); }   // the finished example slides up to the top
+      else if (k > j + 1) { rowO = 1; }
+      show(o.full.g, full);
+      o.full.items.forEach(function (it, i) {
+        var a = clamp(p * (tn + 1.5) - i), f = k === j ? ease(a) : 1;
+        set(it.g, {opacity: k === j ? f : (k === j + 1 ? 1 : 0)});
+        set(it.bar, {height: Math.max(.1, it.h * f), y: it.y + (it.BH - it.h * f)});
+      });
+      show(o.row, rowO); set(o.row, {transform: 'translate(0,' + rowY + ')'});
+      show(o.cJump, k === 3 ? seg(u, .15, .5) : 0); show(o.want, k === 3 ? seg(u, .4, .8) : 0);
+      show(o.cOdds, k === 4 ? seg(u, .1, .5) : 0); show(o.cAvg, k >= 5 ? (k === 5 ? seg(u, .1, .5) : 1) : 0); show(o.cAvgJ, k >= 5 ? (k === 5 ? seg(u, .3, .7) : 1) : 0);
+    });
+  }
+    
+
+  var TEXT = [["Surprise vs. jump", "<p>Two measures, both in <b>nats</b>, a log scale where 2.3 means 10 times less likely. <b>Surprise</b>: how unlikely the student finds a token. <b>Jump</b>: how much less likely it is than the student\u2019s own favorite there.</p>"], ["A: state it", "<p><b>A</b> just states the answer. The student expects \u201c8\u201d here and would write \u201c5\u201d about 1 time in 100: a jump of 4.1 nats. Copying this teaches it to guess \u201c5\u201d, not how to get there.</p>"], ["B: skip a step", "<p><b>B</b> starts well, then \u201ctake away 3\u201d comes from nowhere: 30 times less likely than the student\u2019s favorite. Better than A, but the key step is still unexplained.</p>"], ["C: explain it", "<p><b>C</b> brings in the time zones in small pieces. Its biggest jump, \u201cBoston\u201d, is less than 3 times less likely than the favorite. The student could plausibly take every step.</p>"], ["The goal?", "<p><b>What do we want? A reachability score</b> from 0 to 1. No teacher can remove the surprise of the answer, only take it in one leap (A) or spread it over small steps (C). The score should reward spreading: roughly 0.1, 0.4, 0.9.</p>"], ["Multiply?", "<p><b>Multiply the chances of all the tokens?</b> No, that punishes length. C has 33 tokens and A has 7, so C looks least likely of all, even though each of its steps is easy.</p>"], ["Average?", "<p><b>Take the average per token?</b> Better. Length no longer matters, and the order is right: C best, A worst. This works for surprise and for jumps.</p>"], ["Padding?", "<p><b>Can padding cheat an average? Yes.</b> Add 100 easy filler words to A and its average drops below C\u2019s, while the 4.1-nat jump is still sitting there.</p>"]];
+  if (TEXT.length !== STEPS.length) throw new Error("text/steps mismatch"); TEXT.forEach(function (a, i) { STEPS[i].label = a[0]; STEPS[i].caption = a[1]; });
+
+  /* ---------- to here; below is the engine, leave as is ---------- */
+
+  var svg = document.getElementById('svg'), bar = document.getElementById('bar'), cap = document.getElementById('cap');
+  var S = build(svg), N = STEPS.length, k = 0, u = 0, paused = false, speed = 1, raf = null, last = null, hold = 0, notified = -1;
+
+  STEPS.forEach(function (s, i) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'pill';
+    b.innerHTML = '<span class="n">' + (i + 1) + '</span>' + s.label;
+    b.onclick = function () { goto(i); };
+    bar.appendChild(b);
+    var c = document.createElement('div'); c.innerHTML = s.caption; c.hidden = true; c.dataset.step = i; cap.appendChild(c);
+  });
+  if (N < 2) bar.style.display = 'none';        // one step: the pill bar would only repeat the caption
+  // floating playback bar
+  var ctl = document.createElement('div'); ctl.className = 'controls';
+  ctl.innerHTML = '<button type="button" data-a="prev" title="Previous step (←)">◀ Prev</button>' +
+    '<button type="button" data-a="stop" title="Stop / play (space)">■ Stop</button>' +
+    '<button type="button" data-a="next" title="Next step (→)">Next ▶</button>' +
+    '<button type="button" data-a="replay" title="Replay this step (R)">↻ Replay</button>' +
+    '<span class="pos"></span>' +
+    '<label class="speed" title="Playback speed">speed <input type="range" min="0.25" max="2" step="0.25" value="1"><output>1×</output></label>' +
+    '<span class="hint">space · ← → · R</span>';
+  document.body.appendChild(ctl);
+  var stopBtn = ctl.querySelector('[data-a=stop]'), posEl = ctl.querySelector('.pos'), spIn = ctl.querySelector('input'), spOut = ctl.querySelector('output');
+  ctl.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var a = b.dataset.a;
+    if (a === 'prev') goto(k - 1); else if (a === 'next') goto(k + 1); else if (a === 'replay') goto(k); else if (a === 'stop') toggle();
+  });
+  spIn.oninput = function () { speed = Number(spIn.value); spOut.textContent = speed + '×'; };
+
+  function render() {
+    STEPS.forEach(function (s, j) { s.draw(S, j < k ? 1 : j === k ? u : 0); });
+    Array.prototype.forEach.call(bar.querySelectorAll('.pill'), function (b, j) { b.classList.toggle('on', j === k); });
+    Array.prototype.forEach.call(cap.children, function (c, j) { c.hidden = j !== k; });
+    posEl.textContent = (k + 1) + ' / ' + N;
+    if (k !== notified) { notified = k; notify(); }
+  }
+  function notify() {
+    if (embedded) parent.postMessage({type: 'anim-state', id: ANIM_ID, index: k, total: N}, '*');
+  }
+  function tick(now) {
+    if (last !== null) {
+      var dt = Math.min(.1, (now - last) / 1000) * speed;
+      if (paused) { raf = null; last = null; return; }
+      if (u < 1) u = Math.min(1, u + dt / STEPS[k].dur);
+      else if (!DECK) { hold += dt; if (hold > 1.4) { hold = 0; k = (k + 1) % N; u = 0; } }   // standalone loop
+      else { raf = null; last = null; render(); return; }                                                // deck: hold last frame
+    }
+    last = now; render(); raf = requestAnimationFrame(tick);
+  }
+  function run() { if (!raf) { last = null; raf = requestAnimationFrame(tick); } }
+  function goto(i) { var nk = Math.max(0, Math.min(N - 1, i | 0)); u = nk < k ? 1 : 0; k = nk; hold = 0; render(); run(); }   // going back shows the finished step
+  function toggle() { paused = !paused; stopBtn.textContent = paused ? '▶ Play' : '■ Stop'; if (!paused) run(); }
+
+  addEventListener('message', function (e) {
+    var d = e.data; if (!d || d.type !== 'anim-cmd') return;
+    if (d.action === 'goto') goto(Number(d.index) || 0);
+    else if (d.action === 'toggle-play') toggle();
+    else if (d.action === 'replay') goto(k);
+    else if (d.action === 'end') { k = N - 1; u = 1; hold = 0; raf = null; last = null; render(); }   // finished frame, no playback (deck 'show all parts')
+    else if (d.action === 'query') { notified = -1; render(); }
+  });
+  addEventListener('keydown', function (e) {                       // forward navigation keys to the deck
+    if (e.key === 'r' || e.key === 'R') { e.preventDefault(); goto(k); return; }
+    if (!embedded && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); goto(k + (e.key === 'ArrowRight' ? 1 : -1)); return; }
+    if (embedded && ['ArrowRight','ArrowLeft','t','T','n','N','l','L','m','M','g','G','s','S','p','P'].indexOf(e.key) >= 0) {
+      e.preventDefault(); parent.postMessage({type: 'anim-key', id: ANIM_ID, key: e.key, shiftKey: e.shiftKey}, '*');
+    } else if (e.key === ' ') { e.preventDefault(); toggle(); }
+  });
+
+  window.__goto = goto;                                            // handy for screenshot scripts
+  render(); if (!DECK) run();
+  if (embedded) parent.postMessage({type: 'anim-ready', id: ANIM_ID}, '*');   // tell the deck we can play now (it may have missed our load event)
+})();
+</script>
+</body>
+</html>

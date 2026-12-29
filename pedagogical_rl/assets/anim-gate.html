@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Surprisal-gated imitation</title>
+<!--
+  STEPPED ANIMATION TEMPLATE for the deck (iframe on a slide).
+
+  Contract with index.html (do not change the message shapes):
+    deck -> iframe  {type:'anim-cmd', action:'goto', index:k}   play step k from its start, then hold its last frame
+                    {type:'anim-cmd', action:'toggle-play'}     pause / resume (standalone use)
+                    {type:'anim-cmd', action:'query'}           reply with the current state
+    iframe -> deck  {type:'anim-state', id, index:k, total:N}   sent whenever the visible step changes
+                    {type:'anim-key', id, key, shiftKey}        forwarded keystrokes (the iframe steals focus on click)
+  The deck iframe must carry data-anim-total="N" data-anim-id="<id>" and src=".../anim-template.html?pause&id=<id>".
+  ?pause  = deck-controlled (frozen at step 0 until told to go). Without it the animation loops on its own.
+
+  HOW TO ADAPT: edit only STEPS and build(). Each step's draw(S, u) is a PURE function of progress u in [0,1];
+  the engine renders steps before the current one at u=1 and later ones at u=0, so stepping backwards just works.
+  Keep the stage white (the deck frames it in white in both themes), the accent colors below, and <= ~7 steps.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root { --accent:#1F7F3A; --amber:#A85B22; --blue:#3B6896; --red:#BF3B3B;
+        --text:#222220; --dim:#4D4D48; --muted:#66665F; --line:#C5C5BC; --wash:#F2F2EE; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; color: var(--dim);
+  font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+figure { margin: 0; height: 100%; display: flex; flex-direction: column; padding: 12px 18px 10px; }
+.stage { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.stage svg { width: 100%; height: 100%; display: block; font-family: inherit; }
+.bar { display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.pill { font: inherit; font-size: 13px; line-height: 1; padding: 5px 11px 5px 5px; border: 1px solid #d5d9df;
+  border-radius: 999px; background: #fff; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }
+.pill .n { width: 18px; height: 18px; border-radius: 50%; background: #eee; font-size: 11px; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center; }
+.pill.on { border-color: var(--accent); color: var(--text); }
+.pill.on .n { background: var(--accent); color: #fff; }
+/* Floating playback bar. Standalone: always visible. Embedded in the deck: appears when the pointer is over the
+   animation (like the original talk), hidden on touch screens where the deck's own bottom bar has prev / replay / next. */
+.controls { position: fixed; left: 0; right: 0; bottom: 0; height: 46px; z-index: 20; display: flex; align-items: center; justify-content: center; gap: 8px;
+  background: rgba(255,255,255,.94); border-top: 1px solid #e3e5e8; font: 500 13px/1 'DM Mono', ui-monospace, monospace; }
+.controls button { font: inherit; color: var(--text); background: #f4f5f6; border: 1px solid #d5d9df; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+.controls button:hover { background: #e9ebed; }
+.controls .pos { min-width: 52px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+.controls .speed { display: flex; align-items: center; gap: 8px; margin-left: 8px; color: var(--muted); }
+.controls .speed input { width: 96px; accent-color: #444; cursor: pointer; }
+.controls .speed output { min-width: 34px; color: var(--text); }
+.controls .hint { position: absolute; right: 14px; color: var(--muted); font-size: 11px; pointer-events: none; }
+html:not(.embedded) figure { padding-bottom: 56px; }
+html.embedded .controls { opacity: 0; transition: opacity .25s ease; }
+html.embedded:hover .controls { opacity: 1; }
+@media (max-width: 760px) { .controls .hint { display: none; } .controls .speed input { width: 64px; } }
+@media (hover: none), (pointer: coarse), (max-width: 560px) { html.embedded .controls { display: none; } }
+
+.cap p { margin: 0; }
+html.embedded figure { padding: 4px 6px 2px; }
+.cap { margin-top: 6px; font-size: 19px; line-height: 1.38; color: var(--text, #222220); min-height: 4.2em; }
+.cap code { font-size: .85em; } .cap sub { font-size: .72em; }
+html.embedded .pill { font-size: 12.5px; padding: 4px 9px 4px 4px; } html.embedded .bar { gap: 5px; margin-top: 4px; }
+html.embedded figure { padding: 28px 6px 0; }
+/* slim playback strip above the picture: always there, never covers anything */
+html.embedded .controls { left: auto; right: 4px; top: 0; bottom: auto; width: auto; height: 26px; gap: 5px; background: none; border: 0; opacity: .45; font-size: 11px; }
+html.embedded:hover .controls { opacity: 1; }
+html.embedded .controls button { padding: 4px 8px; border-radius: 6px; }
+html.embedded .controls .hint { display: none; } html.embedded .controls .speed { margin-left: 4px; gap: 5px; } html.embedded .controls .speed input { width: 64px; } html.embedded .controls .pos { min-width: 36px; }
+</style>
+</head>
+<body>
+<figure>
+  <div class="stage"><svg id="svg" viewBox="0 0 1200 505" role="img" aria-label="Per-token loss for a demonstration with one unexplained token; a sigmoid gate gives it a weight near zero; its share of the loss falls from 34 to 2 percent; the gate reopens as the student improves"></svg></div>
+  <div class="bar" id="bar"></div>
+  <div class="cap" id="cap"></div>
+</figure>
+
+<script>
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var Q = new URLSearchParams(location.search);
+  var DECK = Q.has('pause');                  // deck-controlled? (holds each step's last frame; standalone loops)
+  var ANIM_ID = Q.get('id') || 'method';      // must equal the iframe's data-anim-id
+  var embedded = window.parent && window.parent !== window;
+  if (embedded) document.documentElement.classList.add('embedded');
+
+  /* ---------- tiny helpers ---------- */
+  function mk(parent, tag, at) { var e = document.createElementNS(NS, tag); parent.appendChild(e); return set(e, at || {}); }
+  function set(e, at) { for (var k in at) e.setAttribute(k, at[k]); return e; }
+  function txt(parent, s, at) { var e = mk(parent, 'text', at); e.textContent = s; return e; }
+  function clamp(u) { return Math.min(1, Math.max(0, u)); }
+  function ease(u) { u = clamp(u); return u < .5 ? 4*u*u*u : 1 - Math.pow(-2*u + 2, 3) / 2; }
+  function seg(u, a, b) { return ease((u - a) / (b - a)); }       // progress of the sub-interval [a,b] of u
+
+  /* ---------- EDIT FROM HERE: steps ---------- */
+  var G = '#1F7F3A', RD = '#BF3B3B', AM = '#A85B22', INK = '#222220', DIM = '#4D4D48', LT = '#F2F2EE', BD = '#C5C5BC', BL = '#3B6EA5', YL = '#FFF4CC', YB = '#C9A227';
+  var ITEMS = [];
+  function add(step, g, a, b, out) { set(g, {opacity: out ? 1 : 0}); ITEMS.push({s: step, g: g, a: a == null ? 0 : a, b: b == null ? 1 : b, out: !!out}); return g; }
+  function drawStep(k, u) { ITEMS.forEach(function (it) { if (it.s !== k) return; if (it.f) { it.f(u); return; } if (it.out) set(it.g, {opacity: 1 - seg(u, 0, .15)});   /* always set, also at u = 0: otherwise the old picture stays hidden when going back */
+    else set(it.g, {opacity: seg(u, it.a, it.b)}); }); }
+  function mkSteps(arr) { return arr.map(function (a, i) { return {label: a[0], dur: Math.max(1.4, a[1] * 0.5), caption: a[2], draw: function (S, u) { drawStep(i, u); }}; }); }
+  function G0(p) { return mk(p, 'g', {}); }
+  function R(p, x, y, w, h, fill, stroke, rx, sw) { return mk(p, 'rect', {x: x, y: y, width: w, height: h, rx: rx == null ? 8 : rx, fill: fill || LT, stroke: stroke || BD, 'stroke-width': sw || 1.2}); }
+  function T(p, s, x, y, size, weight, fill, anchor) { return txt(p, s, {x: x, y: y, 'font-size': size || 17, 'font-weight': weight || 500, fill: fill || INK, 'text-anchor': anchor || 'start'}); }
+  function scolS(d) { return d < 2 ? G : d < 5 ? AM : RD; }
+  // ---- helpers for the flow-style animations ----
+  function steps2(arr) { return arr.map(function (a, i) { return {label: a[0], dur: a[1], caption: a[2], draw: function (S, u) { drawStep(i, u); }}; }); }   // durations as given
+  function addF(step, fn) { ITEMS.push({s: step, f: fn}); }                       // fn(u) runs on every render; must fully define what it touches
+  function op(e, o) { return set(e, {opacity: o}); }
+  function lin(u, a, b) { return clamp((u - a) / (b - a)); }
+  function mix(a, b, t) { return a + (b - a) * t; }
+  function along(pts, t) { var L = [], tot = 0, i; for (i = 1; i < pts.length; i++) { var l = Math.hypot(pts[i][0] - pts[i-1][0], pts[i][1] - pts[i-1][1]); L.push(l); tot += l; } var d = t * tot; for (i = 0; i < L.length; i++) { if (d <= L[i] || i === L.length - 1) { var q = L[i] ? d / L[i] : 0; return [mix(pts[i][0], pts[i+1][0], q), mix(pts[i][1], pts[i+1][1], q)]; } d -= L[i]; } }
+  function packet(step, parent, pts, a, b, color, r) { var c = mk(parent, 'circle', {r: r || 7, fill: color, opacity: 0}); addF(step, function (u) { var t = (u - a) / (b - a), on = t > 0 && t < 1; if (on) { var p = along(pts, ease(t)); set(c, {cx: p[0], cy: p[1]}); } op(c, on ? 1 : 0); }); return c; }
+  function wire(parent, pts, color, dash) { return mk(parent, 'path', {d: 'M ' + pts.map(function (p) { return p.join(' '); }).join(' L '), fill: 'none', stroke: color || BD, 'stroke-width': 2, 'stroke-dasharray': dash || 'none'}); }
+  function box(p, x, y, w, h, title, sub, color, fill) { R(p, x, y, w, h, fill || '#FAFAF7', color, 12, 2); T(p, title, x + w / 2, y + (sub ? h / 2 - 4 : h / 2 + 6), 18, 700, color, 'middle'); if (sub) T(p, sub, x + w / 2, y + h / 2 + 18, 14, 500, DIM, 'middle'); }
+  function f2(x) { return x.toFixed(2); }
+  // text with a subscript: setSub(el, 'G_{jump} so far')
+  function setSub(e, str) { while (e.firstChild) e.removeChild(e.firstChild); var fs = +e.getAttribute('font-size'), low = false; str.split(/(_\{[^}]*\})/).forEach(function (q) { if (!q) return; var is = q.slice(0, 2) === '_{', t = document.createElementNS('http://www.w3.org/2000/svg', 'tspan'); t.textContent = is ? q.slice(2, -1) : q; if (is) { t.setAttribute('font-size', fs * .72); t.setAttribute('dy', fs * .22); low = true; } else if (low) { t.setAttribute('dy', -fs * .22); low = false; } e.appendChild(t); }); return e; }
+  function TS(p, str, x, y, size, weight, fill, anchor) { return setSub(T(p, '', x, y, size, weight, fill, anchor), str); }
+  var ROLL = [
+    { id: 'A', sc: 1.5, name: 'State the answer', tone: '#BF3B3B', want: '0.1',
+      verdict: 'one huge jump: too far off-policy for the student to learn from',
+      tok: [['The',.9],['flight',.85],['is',.8],['5',.01,.62,'8'],['hours',.95],['long',.9],['.',.95]] },
+    { id: 'B', sc: 1.2, name: 'Skip a step', tone: '#A85B22', want: '0.4',
+      verdict: 'better, but \u201ctake away 3\u201d may still be too hard',
+      tok: [['From',.6],['9',.7],['pm',.95],['to',.9],['5',.9],['am',.95],['is',.9],['8',.85],['hours',.95],['.',.8],
+            ['Take',.25,.45,'So'],['away',.6],['3',.02,.6,'the'],[',',.5],['so',.6],['it',.7],['is',.9],['5',.5],['hours',.95],['in',.5],['the',.8],['air',.6],['.',.9]] },
+    { id: 'C', sc: 1.0, name: 'Show the missing idea', tone: '#1F7F3A', want: '0.9',
+      verdict: 'every step is one the student could plausibly take',
+      tok: [['9',.7],['pm',.95],['to',.9],['5',.9],['am',.95],['is',.9],['8',.85],['hours',.95],['on',.5],['the',.8],['clock',.7],['.',.8],
+            ['But',.3,.45,'The'],['Boston',.15,.4,'the'],['is',.6],['3',.5],['hours',.9],['ahead',.8],['of',.9],['SFO',.5],['.',.8],
+            ['So',.6],['the',.8],['flight',.7],['itself',.3,.5,'answer'],['takes',.7],['8',.8],['\u2212',.7],['3',.8],['=',.95],['5',.95],['hours',.95],['.',.9]] }
+  ];
+
+  function gap(t) { return t[2] ? Math.log(t[2] / t[1]) : 0; }
+  function lerpc(a, b, t) { t = Math.max(0, Math.min(1, t)); var A = [1,3,5].map(function (i) { return parseInt(a.substr(i, 2), 16); }), B = [1,3,5].map(function (i) { return parseInt(b.substr(i, 2), 16); });
+    return 'rgb(' + A.map(function (v, i) { return Math.round(v + (B[i] - v) * t); }).join(',') + ')'; }
+  function jcol(d) { return d < 1.2 ? lerpc('#1F7F3A', '#A85B22', d / 1.2) : lerpc('#A85B22', '#BF3B3B', (d - 1.2) / 1.8); }
+  function gcol(g) { return g < .5 ? lerpc('#BF3B3B', '#A85B22', g / .5) : lerpc('#A85B22', '#1F7F3A', (g - .5) / .4); }
+  // running G_jump after each token, lambda = 1:  G = mean(exp(beta d))^(-1/beta)
+  function runG(ds, beta) { var s = 0; return ds.map(function (d, i) { s += Math.exp(beta * d); return Math.pow(s / (i + 1), -1 / beta); }); }
+  var L = ROLL[1].tok, KAP = 2, BB = -2.3;
+  function w(p) { return 1 / (1 + Math.exp(-KAP * (Math.log(p) - BB))); }
+  // the same tokens after three rounds of training (made up): the student slowly gets better at "take away 3"
+  function pAt(i, r) { var p = L[i][1]; if (i === 12) return [p, .06, .22][r]; if (i === 10) return [p, .4, .6][r]; return Math.min(.97, p + (1 - p) * .25 * r); }
+  var STEPS = steps2([
+    ['Ordinary imitation', 2.8, '<p>The student now imitates the demonstration token by token. The loss on each token is its <b>surprise</b>, \u2212log p. Even a trained teacher may skip a step, and here the unexplained \u201c3\u201d alone makes up 34% of the whole loss: the update would mostly push the student to guess.</p>'],
+    ['Pass through a gate', 4.6, '<p><b>Surprisal gating</b> gives each token a weight between 0 and 1. Tokens the student finds plausible pass almost untouched; a token far below the threshold is nearly shut out.</p>'],
+    ['Gated loss', 2.4, '<p>Loss \u00d7 weight: the \u201c3\u201d falls from 34% of the loss to 2%, and learning goes to the steps the student can actually absorb.</p>'],
+    ['Gate opens later', 4.4, '<p>The weights are recomputed as the student improves. Once the surrounding steps are learned and \u201c3\u201d becomes less surprising, its gate opens and it finally gets taught.</p>']
+  ]);
+  function build(svg) {
+    var x = 100, it = [], tot = L.reduce(function (a, t) { return a + Math.max(28, t[0].length * 8.6 + 12) + 4; }, 0), k = 1080 / tot;
+    T(svg, 'token', 90, 44, 13, 600, DIM, 'end'); T(svg, 'loss', 90, 110, 13, 600, DIM, 'end'); var wl = T(svg, 'weight', 90, 180, 13, 600, DIM, 'end');
+    L.forEach(function (t, i) { var ww = Math.max(28, t[0].length * 8.6 + 12) * k, g = G0(svg), hot = i === 12; R(g, x, 24, ww, 28, '#fff', hot ? RD : BD, 6, hot ? 2.5 : 1.2); T(g, t[0], x + ww / 2, 44, 15, hot ? 700 : 600, INK, 'middle');
+      var gh = R(svg, x + 2, 140, ww - 4, 0, 'none', BD, 3, 1.2), b = R(svg, x + 2, 140, ww - 4, 0, G, G, 3, 0), wb = R(svg, x + 1, 164, ww - 2, 22, '#EAF1F8', BL, 4, 1), wf = R(svg, x + 1, 164, ww - 2, 22, BL, BL, 4, 0), wt = T(svg, '', x + ww / 2, 180, 12, 700, '#fff', 'middle'); it.push({x: x, w: ww, g: g, b: b, gh: gh, wb: wb, wf: wf, wt: wt}); x += ww + 4; });
+    var info = T(svg, '', 640, 250, 19, 700, INK), info2 = T(svg, '', 640, 280, 16, 500, DIM), round = T(svg, '', 640, 330, 19, 700, BL);
+    // gate curve
+    var gx = function (lp) { return 80 + (lp + 5) / 5 * 460; }, gy = function (v) { return 440 - 190 * v; }, cg = G0(svg);
+    T(cg, 'the gate', 80, 236, 17, 700, BL); mk(cg, 'line', {x1: 80, x2: 540, y1: gy(0), y2: gy(0), stroke: DIM}); mk(cg, 'line', {x1: 80, x2: 80, y1: gy(0), y2: gy(1), stroke: DIM}); T(cg, 'weight 1', 72, gy(1) + 5, 12, 500, DIM, 'end'); T(cg, '0', 72, gy(0) + 5, 12, 500, DIM, 'end');
+    var pts = []; for (var i = 0; i <= 60; i++) { var lp = -5 + 5 * i / 60; pts.push(gx(lp) + ' ' + gy(1 / (1 + Math.exp(-KAP * (lp - BB))))); } mk(cg, 'path', {d: 'M ' + pts.join(' L '), fill: 'none', stroke: BL, 'stroke-width': 3.5}); mk(cg, 'line', {x1: gx(BB), x2: gx(BB), y1: gy(0), y2: gy(1), stroke: BL, 'stroke-dasharray': '4 5'}); T(cg, 'threshold b', gx(BB) + 6, gy(0) - 8, 13, 600, BL);
+    [[.01, '1%'], [.1, '10%'], [.5, '50%'], [1, '100%']].forEach(function (a) { T(cg, a[1], gx(Math.log(a[0])), 460, 13, 500, DIM, 'middle'); }); T(cg, 'student\u2019s chance of the token', 310, 484, 14, 600, DIM, 'middle');
+    var dot = mk(svg, 'circle', {r: 9, fill: AM, stroke: '#fff', 'stroke-width': 2}), ln = mk(svg, 'path', {fill: 'none', stroke: AM, 'stroke-width': 1.5, 'stroke-dasharray': '4 4'});
+    function H(l) { return l * 19; }
+    function col(l) { return l < 1.6 ? lerpc('#1F7F3A', '#A85B22', l / 1.6) : lerpc('#A85B22', '#BF3B3B', (l - 1.6) / 2); }
+    function setW(e, v, o) { set(e.wf, {height: 22 * v, y: 164 + 22 * (1 - v)}); e.wt.textContent = v >= .95 ? '1' : v < .05 ? '0' : '.' + Math.round(v * 10); set(e.wt, {fill: v > .5 ? '#fff' : BL}); [e.wb, e.wf, e.wt].forEach(function (q) { op(q, o); }); }
+    function bars(r, wt) { it.forEach(function (e, i) { var l = -Math.log(pAt(i, r)), v = wt === null ? 1 : mix(1, w(pAt(i, r)), wt), h = H(l); set(e.gh, {y: 140 - h, height: h}); set(e.b, {y: 140 - h * v, height: h * v, fill: col(l)}); op(e.gh, wt === null ? 0 : 1); }); }
+    function hide() { op(dot, 0); op(ln, 0); }
+    var l0 = L.map(function (t) { return -Math.log(t[1]); }), T0 = l0.reduce(function (a, b) { return a + b; }, 0);
+    addF(0, function (u) { hide(); bars(0, null); it.forEach(function (e, i) { var f = clamp(lin(u, .05, .8) * (it.length + 2) - i); op(e.g, f); set(e.b, {height: H(l0[i]) * f, y: 140 - H(l0[i]) * f}); setW(e, 0, 0); }); op(wl, 0); op(cg, 0); var n = Math.min(it.length, Math.floor(lin(u, .05, .8) * (it.length + 2))), nx = Math.min(it.length - 1, n); info.textContent = u < .85 ? 'learning to predict: \u201c' + L[nx][0] + '\u201d' : 'one training example, every token counted'; info2.textContent = u < .85 ? 'the student finds it ' + Math.round(100 * L[nx][1]) + '% likely' : 'loss on a token = its surprise, \u2212log(chance)'; op(info, 1); op(info2, 1); round.textContent = ''; op(hl, 0); set(hl, {width: it[12].w + 8}); });
+    var hl = R(svg, it[12].x - 4, 18, it[12].w + 8, 128, 'none', RD, 8, 3), sb = G0(svg); R(sb, 100, 300, 1080, 40, '#E8E8E1', BD, 6); var sr = R(sb, 100, 300, 0, 40, '#E59A9A', RD, 6), st = T(sb, 'share of the total loss from \u201c3\u201d: 34%', 116, 326, 17, 700, INK); T(sb, 'the other 22 tokens together: 66%', 1164, 326, 17, 600, DIM, 'end');
+    addF(0, function () { op(sb, 0); });
+    addF(1, function (u) { op(sb, u > 0 ? lin(u, .1, .4) : 0); if (u <= 0) return; op(hl, 1); info.textContent = '\u201c3\u201d is never explained'; info2.textContent = 'the student gives it a 2% chance'; set(sr, {width: 1080 * .34 * seg(u, .2, .9)}); });
+    addF(2, function (u) { if (u > 0) { op(sb, 0); op(hl, 0); } });
+    addF(2, function (u) { if (u <= 0) return; op(cg, lin(u, 0, .08)); op(wl, lin(u, 0, .08)); info2.textContent = ''; var n = it.length, q = lin(u, .08, .95) * n, i = Math.min(n - 1, Math.floor(q)), f = q >= n ? 1 : q - i, p = L[i][1], v = w(p), e = it[i], P = [gx(Math.max(-5, Math.log(p))), gy(v)]; it.forEach(function (o, j) { setW(o, w(L[j][1]), j < i || q >= n ? 1 : j === i ? clamp(f * 2 - 1) : 0); });
+      var done = u >= .95; op(dot, done ? 0 : 1); op(ln, done ? 0 : 1); set(dot, {cx: P[0], cy: P[1]}); set(ln, {d: 'M ' + (e.x + e.w / 2) + ' 190 L ' + (e.x + e.w / 2) + ' 210 L ' + P[0] + ' 210 L ' + P[0] + ' ' + P[1]}); info.textContent = done ? '\u201c3\u201d: loss and gradient \u00d7 0.04' : '\u201c' + L[i][0] + '\u201d: chance ' + Math.round(100 * p) + '% \u2192 weight ' + f2(v); op(info, 1); });
+    var w0 = L.map(function (t) { return w(t[1]); }), TW = l0.reduce(function (a, l, i) { return a + l * w0[i]; }, 0);
+    addF(3, function (u) { if (u <= 0) return; hide(); bars(0, seg(u, 0, .7)); info.textContent = '\u201c3\u201d: 34% of the loss \u2192 ' + Math.round(100 * l0[12] * w0[12] / TW) + '%'; info2.textContent = 'all other tokens: 66% \u2192 98%, at practically full gradient'; op(info2, 1); });
+    addF(4, function (u) { if (u <= 0) return; var r = u < .5 ? 1 : 2, v = r === 1 ? seg(u, .05, .42) : seg(u, .55, .92); var a = Math.max(0, r - 1); it.forEach(function (e, i) { var p = Math.exp(mix(Math.log(pAt(i, a)), Math.log(pAt(i, r)), v)), l = -Math.log(p), g = w(p); set(e.gh, {y: 140 - H(l), height: H(l)}); set(e.b, {y: 140 - H(l) * g, height: H(l) * g, fill: col(l)}); setW(e, g, 1); if (i === 12) { set(dot, {cx: gx(Math.log(p)), cy: gy(g)}); op(dot, 1); info.textContent = '\u201c3\u201d: chance ' + Math.round(100 * p) + '% \u2192 weight ' + f2(g); } }); op(info2, 0); round.textContent = 'after training round ' + r; });
+    T(svg, 'Made-up probabilities, slope and threshold: the paper calls them task-specific and does not list values.', 1180, 498, 12, 500, '#66665F', 'end');
+    return {};
+  }
+
+  var TEXT = [["Plain imitation", "<p>The student is trained to predict the teacher\u2019s solution one token at a time. Each bar is the <b>loss</b> on that token, which is simply its surprise. A taller bar means a harder push to change the model.</p>"], ["One bad step", "<p>This teacher solution skips a step: \u201c3\u201d is unexplained. That one token makes up 34% of the total loss, so training would push hardest on the one thing the student has no way of working out.</p>"], ["Add a gate", "<p>Multiply each token\u2019s loss by a <b>weight w</b> from 0 to 1, set by how likely the student finds that token. Backprop treats w as a constant, so the token\u2019s gradient shrinks by the same factor. \u201c3\u201d gets w = 0.04.</p>"], ["Less learning overall?", "<p><b>Does this weaken learning on every token? No.</b> The total is divided by the sum of the weights, so likely tokens keep essentially their full gradient. Only \u201c3\u201d loses out: from 34% of the loss to 2%.</p>"], ["Weights change", "<p>Weights are recomputed before every update. As the student learns the surrounding steps, \u201c3\u201d becomes 22% likely and its weight rises to 0.83. Backprop then applies 83% of its loss and gradient, not 4%.</p>"]], DUR = [2.6, 1.8, 4.6, 2.4, 4.4];
+  STEPS = TEXT.map(function (a, i) { return {label: a[0], caption: a[1], dur: DUR[i] || (STEPS[i] ? STEPS[i].dur : 2.4), draw: function (S, u) { drawStep(i, u); }}; });
+
+  /* ---------- to here; below is the engine, leave as is ---------- */
+
+  var svg = document.getElementById('svg'), bar = document.getElementById('bar'), cap = document.getElementById('cap');
+  var S = build(svg), N = STEPS.length, k = 0, u = 0, paused = false, speed = 1, raf = null, last = null, hold = 0, notified = -1;
+
+  STEPS.forEach(function (s, i) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'pill';
+    b.innerHTML = '<span class="n">' + (i + 1) + '</span>' + s.label;
+    b.onclick = function () { goto(i); };
+    bar.appendChild(b);
+    var c = document.createElement('div'); c.innerHTML = s.caption; c.hidden = true; c.dataset.step = i; cap.appendChild(c);
+  });
+  if (N < 2) bar.style.display = 'none';        // one step: the pill bar would only repeat the caption
+  // floating playback bar
+  var ctl = document.createElement('div'); ctl.className = 'controls';
+  ctl.innerHTML = '<button type="button" data-a="prev" title="Previous step (←)">◀ Prev</button>' +
+    '<button type="button" data-a="stop" title="Stop / play (space)">■ Stop</button>' +
+    '<button type="button" data-a="next" title="Next step (→)">Next ▶</button>' +
+    '<button type="button" data-a="replay" title="Replay this step (R)">↻ Replay</button>' +
+    '<span class="pos"></span>' +
+    '<label class="speed" title="Playback speed">speed <input type="range" min="0.25" max="2" step="0.25" value="1"><output>1×</output></label>' +
+    '<span class="hint">space · ← → · R</span>';
+  document.body.appendChild(ctl);
+  var stopBtn = ctl.querySelector('[data-a=stop]'), posEl = ctl.querySelector('.pos'), spIn = ctl.querySelector('input'), spOut = ctl.querySelector('output');
+  ctl.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var a = b.dataset.a;
+    if (a === 'prev') goto(k - 1); else if (a === 'next') goto(k + 1); else if (a === 'replay') goto(k); else if (a === 'stop') toggle();
+  });
+  spIn.oninput = function () { speed = Number(spIn.value); spOut.textContent = speed + '×'; };
+
+  function render() {
+    STEPS.forEach(function (s, j) { s.draw(S, j < k ? 1 : j === k ? u : 0); });
+    Array.prototype.forEach.call(bar.querySelectorAll('.pill'), function (b, j) { b.classList.toggle('on', j === k); });
+    Array.prototype.forEach.call(cap.children, function (c, j) { c.hidden = j !== k; });
+    posEl.textContent = (k + 1) + ' / ' + N;
+    if (k !== notified) { notified = k; notify(); }
+  }
+  function notify() {
+    if (embedded) parent.postMessage({type: 'anim-state', id: ANIM_ID, index: k, total: N}, '*');
+  }
+  function tick(now) {
+    if (last !== null) {
+      var dt = Math.min(.1, (now - last) / 1000) * speed;
+      if (paused) { raf = null; last = null; return; }
+      if (u < 1) u = Math.min(1, u + dt / STEPS[k].dur);
+      else if (!DECK) { hold += dt; if (hold > 1.4) { hold = 0; k = (k + 1) % N; u = 0; } }   // standalone loop
+      else { raf = null; last = null; render(); return; }                                                // deck: hold last frame
+    }
+    last = now; render(); raf = requestAnimationFrame(tick);
+  }
+  function run() { if (!raf) { last = null; raf = requestAnimationFrame(tick); } }
+  function goto(i) { var nk = Math.max(0, Math.min(N - 1, i | 0)); u = nk < k ? 1 : 0; k = nk; hold = 0; render(); run(); }   // going back shows the finished step
+  function toggle() { paused = !paused; stopBtn.textContent = paused ? '▶ Play' : '■ Stop'; if (!paused) run(); }
+
+  addEventListener('message', function (e) {
+    var d = e.data; if (!d || d.type !== 'anim-cmd') return;
+    if (d.action === 'goto') goto(Number(d.index) || 0);
+    else if (d.action === 'toggle-play') toggle();
+    else if (d.action === 'replay') goto(k);
+    else if (d.action === 'end') { k = N - 1; u = 1; hold = 0; raf = null; last = null; render(); }   // finished frame, no playback (deck 'show all parts')
+    else if (d.action === 'query') { notified = -1; render(); }
+  });
+  addEventListener('keydown', function (e) {                       // forward navigation keys to the deck
+    if (e.key === 'r' || e.key === 'R') { e.preventDefault(); goto(k); return; }
+    if (!embedded && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); goto(k + (e.key === 'ArrowRight' ? 1 : -1)); return; }
+    if (embedded && ['ArrowRight','ArrowLeft','t','T','n','N','l','L','m','M','g','G','s','S','p','P'].indexOf(e.key) >= 0) {
+      e.preventDefault(); parent.postMessage({type: 'anim-key', id: ANIM_ID, key: e.key, shiftKey: e.shiftKey}, '*');
+    } else if (e.key === ' ') { e.preventDefault(); toggle(); }
+  });
+
+  window.__goto = goto;                                            // handy for screenshot scripts
+  render(); if (!DECK) run();
+  if (embedded) parent.postMessage({type: 'anim-ready', id: ANIM_ID}, '*');   // tell the deck we can play now (it may have missed our load event)
+})();
+</script>
+</body>
+</html>
