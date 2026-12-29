@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A teacher that guesses in public, and what its student learns</title>
+<!--
+  STEPPED ANIMATION TEMPLATE for the deck (iframe on a slide).
+
+  Contract with index.html (do not change the message shapes):
+    deck -> iframe  {type:'anim-cmd', action:'goto', index:k}   play step k from its start, then hold its last frame
+                    {type:'anim-cmd', action:'toggle-play'}     pause / resume (standalone use)
+                    {type:'anim-cmd', action:'query'}           reply with the current state
+    iframe -> deck  {type:'anim-state', id, index:k, total:N}   sent whenever the visible step changes
+                    {type:'anim-key', id, key, shiftKey}        forwarded keystrokes (the iframe steals focus on click)
+  The deck iframe must carry data-anim-total="N" data-anim-id="<id>" and src=".../anim-template.html?pause&id=<id>".
+  ?pause  = deck-controlled (frozen at step 0 until told to go). Without it the animation loops on its own.
+
+  HOW TO ADAPT: edit only STEPS and build(). Each step's draw(S, u) is a PURE function of progress u in [0,1];
+  the engine renders steps before the current one at u=1 and later ones at u=0, so stepping backwards just works.
+  Keep the stage white (the deck frames it in white in both themes), the accent colors below, and <= ~7 steps.
+-->
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root { --accent:#1F7F3A; --amber:#A85B22; --blue:#3B6896; --red:#BF3B3B;
+        --text:#222220; --dim:#4D4D48; --muted:#66665F; --line:#C5C5BC; --wash:#F2F2EE; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; color: var(--dim);
+  font-family: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; }
+figure { margin: 0; height: 100%; display: flex; flex-direction: column; padding: 12px 18px 10px; }
+.stage { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; }
+.stage svg { width: 100%; height: 100%; display: block; font-family: inherit; }
+.bar { display: flex; align-items: center; gap: 6px; margin-top: 8px; flex-wrap: wrap; }
+.pill { font: inherit; font-size: 13px; line-height: 1; padding: 5px 11px 5px 5px; border: 1px solid #d5d9df;
+  border-radius: 999px; background: #fff; color: var(--muted); cursor: pointer; display: inline-flex; align-items: center; gap: 7px; }
+.pill .n { width: 18px; height: 18px; border-radius: 50%; background: #eee; font-size: 11px; font-weight: 700;
+  display: inline-flex; align-items: center; justify-content: center; }
+.pill.on { border-color: var(--accent); color: var(--text); }
+.pill.on .n { background: var(--accent); color: #fff; }
+/* Floating playback bar. Standalone: always visible. Embedded in the deck: appears when the pointer is over the
+   animation (like the original talk), hidden on touch screens where the deck's own bottom bar has prev / replay / next. */
+.controls { position: fixed; left: 0; right: 0; bottom: 0; height: 46px; z-index: 20; display: flex; align-items: center; justify-content: center; gap: 8px;
+  background: rgba(255,255,255,.94); border-top: 1px solid #e3e5e8; font: 500 13px/1 'DM Mono', ui-monospace, monospace; }
+.controls button { font: inherit; color: var(--text); background: #f4f5f6; border: 1px solid #d5d9df; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
+.controls button:hover { background: #e9ebed; }
+.controls .pos { min-width: 52px; text-align: center; color: var(--muted); font-variant-numeric: tabular-nums; }
+.controls .speed { display: flex; align-items: center; gap: 8px; margin-left: 8px; color: var(--muted); }
+.controls .speed input { width: 96px; accent-color: #444; cursor: pointer; }
+.controls .speed output { min-width: 34px; color: var(--text); }
+.controls .hint { position: absolute; right: 14px; color: var(--muted); font-size: 11px; pointer-events: none; }
+html:not(.embedded) figure { padding-bottom: 56px; }
+html.embedded .controls { opacity: 0; transition: opacity .25s ease; }
+html.embedded:hover .controls { opacity: 1; }
+@media (max-width: 760px) { .controls .hint { display: none; } .controls .speed input { width: 64px; } }
+@media (hover: none), (pointer: coarse), (max-width: 560px) { html.embedded .controls { display: none; } }
+
+.cap p { margin: 0; }
+html.embedded figure { padding: 4px 6px 2px; }
+.cap { margin-top: 6px; font-size: 19px; line-height: 1.38; color: var(--text, #222220); min-height: 4.2em; }
+.cap code { font-size: .85em; } .cap sub { font-size: .72em; }
+html.embedded .pill { font-size: 12.5px; padding: 4px 9px 4px 4px; } html.embedded .bar { gap: 5px; margin-top: 4px; }
+html.embedded figure { padding: 28px 6px 0; }
+/* slim playback strip above the picture: always there, never covers anything */
+html.embedded .controls { left: auto; right: 4px; top: 0; bottom: auto; width: auto; height: 26px; gap: 5px; background: none; border: 0; opacity: .45; font-size: 11px; }
+html.embedded:hover .controls { opacity: 1; }
+html.embedded .controls button { padding: 4px 8px; border-radius: 6px; }
+html.embedded .controls .hint { display: none; } html.embedded .controls .speed { margin-left: 4px; gap: 5px; } html.embedded .controls .speed input { width: 64px; } html.embedded .controls .pos { min-width: 36px; }
+</style>
+</head>
+<body>
+<figure>
+  <div class="stage"><svg id="svg" viewBox="0 0 1200 505" role="img" aria-label="Paper Figs. 12 and 4: a teacher without a private block names the right disease, its student names the wrong one and gets recall 0.08; with a private block the student searches for symptoms and gets 0.42; another student invents a book title; 56 percent against 4.2 percent of rollouts answer before searching"></svg></div>
+  <div class="bar" id="bar"></div>
+  <div class="cap" id="cap"></div>
+</figure>
+
+<script>
+(function () {
+  var NS = 'http://www.w3.org/2000/svg';
+  var Q = new URLSearchParams(location.search);
+  var DECK = Q.has('pause');                  // deck-controlled? (holds each step's last frame; standalone loops)
+  var ANIM_ID = Q.get('id') || 'method';      // must equal the iframe's data-anim-id
+  var embedded = window.parent && window.parent !== window;
+  if (embedded) document.documentElement.classList.add('embedded');
+
+  /* ---------- tiny helpers ---------- */
+  function mk(parent, tag, at) { var e = document.createElementNS(NS, tag); parent.appendChild(e); return set(e, at || {}); }
+  function set(e, at) { for (var k in at) e.setAttribute(k, at[k]); return e; }
+  function txt(parent, s, at) { var e = mk(parent, 'text', at); e.textContent = s; return e; }
+  function clamp(u) { return Math.min(1, Math.max(0, u)); }
+  function ease(u) { u = clamp(u); return u < .5 ? 4*u*u*u : 1 - Math.pow(-2*u + 2, 3) / 2; }
+  function seg(u, a, b) { return ease((u - a) / (b - a)); }       // progress of the sub-interval [a,b] of u
+
+  /* ---------- EDIT FROM HERE: steps ---------- */
+  var G = '#1F7F3A', RD = '#BF3B3B', AM = '#A85B22', INK = '#222220', DIM = '#4D4D48', LT = '#F2F2EE', BD = '#C5C5BC', BL = '#3B6EA5', YL = '#FFF4CC', YB = '#C9A227';
+  var ITEMS = [];
+  function add(step, g, a, b, out) { set(g, {opacity: out ? 1 : 0}); ITEMS.push({s: step, g: g, a: a == null ? 0 : a, b: b == null ? 1 : b, out: !!out}); return g; }
+  function drawStep(k, u) { ITEMS.forEach(function (it) { if (it.s !== k) return; if (it.f) { it.f(u); return; } if (it.out) set(it.g, {opacity: 1 - seg(u, 0, .15)});   /* always set, also at u = 0: otherwise the old picture stays hidden when going back */
+    else set(it.g, {opacity: seg(u, it.a, it.b)}); }); }
+  function mkSteps(arr) { return arr.map(function (a, i) { return {label: a[0], dur: Math.max(1.4, a[1] * 0.5), caption: a[2], draw: function (S, u) { drawStep(i, u); }}; }); }
+  function G0(p) { return mk(p, 'g', {}); }
+  function R(p, x, y, w, h, fill, stroke, rx, sw) { return mk(p, 'rect', {x: x, y: y, width: w, height: h, rx: rx == null ? 8 : rx, fill: fill || LT, stroke: stroke || BD, 'stroke-width': sw || 1.2}); }
+  function T(p, s, x, y, size, weight, fill, anchor) { return txt(p, s, {x: x, y: y, 'font-size': size || 17, 'font-weight': weight || 500, fill: fill || INK, 'text-anchor': anchor || 'start'}); }
+  function scolS(d) { return d < 2 ? G : d < 5 ? AM : RD; }
+  // ---- helpers for the flow-style animations ----
+  function steps2(arr) { return arr.map(function (a, i) { return {label: a[0], dur: a[1], caption: a[2], draw: function (S, u) { drawStep(i, u); }}; }); }   // durations as given
+  function addF(step, fn) { ITEMS.push({s: step, f: fn}); }                       // fn(u) runs on every render; must fully define what it touches
+  function op(e, o) { return set(e, {opacity: o}); }
+  function lin(u, a, b) { return clamp((u - a) / (b - a)); }
+  function mix(a, b, t) { return a + (b - a) * t; }
+  function along(pts, t) { var L = [], tot = 0, i; for (i = 1; i < pts.length; i++) { var l = Math.hypot(pts[i][0] - pts[i-1][0], pts[i][1] - pts[i-1][1]); L.push(l); tot += l; } var d = t * tot; for (i = 0; i < L.length; i++) { if (d <= L[i] || i === L.length - 1) { var q = L[i] ? d / L[i] : 0; return [mix(pts[i][0], pts[i+1][0], q), mix(pts[i][1], pts[i+1][1], q)]; } d -= L[i]; } }
+  function packet(step, parent, pts, a, b, color, r) { var c = mk(parent, 'circle', {r: r || 7, fill: color, opacity: 0}); addF(step, function (u) { var t = (u - a) / (b - a), on = t > 0 && t < 1; if (on) { var p = along(pts, ease(t)); set(c, {cx: p[0], cy: p[1]}); } op(c, on ? 1 : 0); }); return c; }
+  function wire(parent, pts, color, dash) { return mk(parent, 'path', {d: 'M ' + pts.map(function (p) { return p.join(' '); }).join(' L '), fill: 'none', stroke: color || BD, 'stroke-width': 2, 'stroke-dasharray': dash || 'none'}); }
+  function box(p, x, y, w, h, title, sub, color, fill) { R(p, x, y, w, h, fill || '#FAFAF7', color, 12, 2); T(p, title, x + w / 2, y + (sub ? h / 2 - 4 : h / 2 + 6), 18, 700, color, 'middle'); if (sub) T(p, sub, x + w / 2, y + h / 2 + 18, 14, 500, DIM, 'middle'); }
+  function f2(x) { return x.toFixed(2); }
+  // text with a subscript: setSub(el, 'G_{jump} so far')
+  function setSub(e, str) { while (e.firstChild) e.removeChild(e.firstChild); var fs = +e.getAttribute('font-size'), low = false; str.split(/(_\{[^}]*\})/).forEach(function (q) { if (!q) return; var is = q.slice(0, 2) === '_{', t = document.createElementNS('http://www.w3.org/2000/svg', 'tspan'); t.textContent = is ? q.slice(2, -1) : q; if (is) { t.setAttribute('font-size', fs * .72); t.setAttribute('dy', fs * .22); low = true; } else if (low) { t.setAttribute('dy', -fs * .22); low = false; } e.appendChild(t); }); return e; }
+  function TS(p, str, x, y, size, weight, fill, anchor) { return setSub(T(p, '', x, y, size, weight, fill, anchor), str); }
+  var STEPS = [];
+  function build(svg0) {
+    var A = G0(svg0), g;
+    function card(p, x, y, w, h, c, fill, title) { R(p, x, y, w, h, fill, c, 10, 2); T(p, title, x + 18, y + 30, 17, 700, c); }
+    function lines(p, x, y, arr) { arr.forEach(function (a, i) { T(p, a[0], x, y + i * 27, a[1] || 17, a[2] || 500, a[3] || INK); }); }
+    function arrow(p, y) { mk(p, 'path', {d: 'M 566 ' + y + ' H 622', stroke: BL, 'stroke-width': 4, fill: 'none'}); mk(p, 'path', {d: 'M 616 ' + (y - 10) + ' L 634 ' + y + ' L 616 ' + (y + 10) + ' Z', fill: BL}); T(p, 'SFT', 598, y - 18, 15, 700, BL, 'middle'); }
+    g = add(0, G0(A), 0, .4); card(g, 20, 16, 536, 206, AM, '#FFF7EE', 'Teacher, no private block (sees the answer)');
+    lines(g, 38, 82, [['\u201c\u2026 the disorder they\u2019re talking about is', 17, 600], ['Fibrodysplasia ossificans progressiva.', 17, 700, AM], ['But how do I get there?\u201d', 17, 600]]);
+    T(add(0, G0(A), .6, 1), 'Right, because it was told.', 38, 196, 16, 600, DIM);
+    g = add(1, G0(A), 0, .3); arrow(g, 119);
+    g = add(1, G0(A), .2, .6); card(g, 644, 16, 536, 206, RD, '#FDECEC', 'Its student (sees only the question)');
+    lines(g, 662, 82, [['\u201c\u2026 the correct answer is \u2018Lupus vulgaris.\u2019\u201d', 17, 700, RD]]);
+    lines(add(1, G0(A), .5, .9), 662, 114, [['searches:  Lupus vulgaris symptoms', 17, 600], ['reads:  lupus, ulcerative colitis, cirrhosis', 17, 500]]);
+    T(add(1, G0(A), .8, 1), 'recall 0.08', 1162, 200, 22, 700, RD, 'end');
+    g = add(2, G0(A), 0, .3); card(g, 20, 246, 536, 206, G, '#EFF8F1', 'Teacher with a private block (sees the answer)');
+    R(g, 34, 288, 508, 34, '#F6F6F1', DIM, 6, 1.4).setAttribute('stroke-dasharray', '6 5'); T(g, 'private: \u201cThe disorder is Fibrodysplasia \u2026\u201d', 46, 311, 16, 600, DIM);
+    lines(g, 38, 350, [['shown: \u201cThe question mentions a disorder affecting', 17, 600, G], ['two individuals with specific symptoms: \u2026\u201d', 17, 600, G], ['searches:  progressive bone formation disorder', 17, 500]]);
+    g = add(2, G0(A), .3, .6); arrow(g, 349); card(g, 644, 246, 536, 206, G, '#EFF8F1', 'Its student (sees only the question)');
+    lines(g, 662, 312, [['\u201cThe question mentions two cases \u2026\u201d', 17, 600, G]]);
+    lines(add(2, G0(A), .5, .9), 662, 344, [['searches:  disorder with pain, swelling, and', 17, 600], ['mobility issues', 17, 600], ['reads:  the right case report', 17, 500]]);
+    T(add(2, G0(A), .8, 1), 'recall 0.42', 1162, 434, 22, 700, G, 'end');
+    T(add(2, G0(A), .8, 1), 'Excerpts: paper, Fig. 12 (one training question)', 1180, 480, 14, 500, DIM, 'end');
+    // --- the invented book
+    add(3, A, 0, .2, true); var B = G0(svg0);
+    g = add(3, G0(B), .1, .4); R(g, 20, 16, 1160, 88, '#FAFAF7', BD, 10, 1.6); T(g, 'Question (shortened): which book is about an addictive substance made from a particular flower?', 38, 52, 18, 700); T(g, 'Its author\u2019s collection was acquired after 2000, funded by two people with the same last name.', 38, 82, 17, 500, DIM);
+    g = add(3, G0(B), .3, .7); card(g, 20, 128, 566, 250, RD, '#FDECEC', 'Student of a teacher with no private block');
+    lines(g, 38, 194, [['\u201c\u2026 something like opium, but that\u2019s from the poppy', 17, 600], ['flower. However, the correct answer is \u2018The', 17, 600], ['Addiction of the Rose,\u2019 so maybe the flower', 17, 700, RD], ['is the rose\u201d', 17, 700, RD]]);
+    T(add(3, G0(B), .6, .9), 'then searches for its invented title, three times', 38, 350, 17, 600, RD);
+    g = add(3, G0(B), .5, .9); card(g, 614, 128, 566, 250, G, '#EFF8F1', 'Student of a teacher with a private block');
+    lines(g, 632, 194, [['restates the clues, then searches for them:', 17, 500], ['opium book author collection acquired after', 17, 600, G], ['2000 same last name', 17, 600, G]]);
+    g = add(3, G0(B), .8, 1); R(g, 20, 400, 1160, 50, '#FFF4CC', YB, 10, 1.6); T(g, 'The real book: In the Arms of Morpheus: The Tragic History of Laudanum, Morphine and Patent Medicines', 600, 432, 18, 700, INK, 'middle');
+    T(add(3, G0(B), .8, 1), 'Excerpts: paper, Fig. 4', 1180, 480, 14, 500, DIM, 'end');
+    // --- how often
+    add(4, B, 0, .2, true); var C = G0(svg0);
+    T(add(4, G0(C), .1, .4), 'Rollouts that state an answer before seeing any search result', 20, 50, 20, 700);
+    [['Student, teacher without a private block', 56, '#F4C7C7', RD], ['Student, teacher with a private block', 4.2, '#BFE3C8', G], ['Base model, before any training', 5.4, '#E4E4DE', DIM]].forEach(function (r, i) { var y = 90 + i * 92, gg = add(4, G0(C), .15 + i * .2, .45 + i * .2); T(gg, r[0], 20, y, 18, 600, r[3]); R(gg, 20, y + 12, 1000, 42, '#fff', BD, 5); R(gg, 20, y + 12, 10 * r[1], 42, r[2], r[3], 5); T(gg, r[1] + '%', 1040, y + 42, 22, 700, r[3]); });
+    T(add(4, G0(C), .8, 1), 'Paper, Sec. 3.4 and Table 2.', 20, 400, 15, 500, DIM);
+    return {};
+  }
+
+  var TEXT = [["Teacher blurts it out", "<p>With no private block, the teacher names the disease at once, then asks how to get there. It has the answer key, so its guess is right.</p>"], ["Student guesses too", "<p>The student has no answer key, but it copied the habit. It names <b>the wrong disease</b>, searches for that, and reads about the wrong illnesses. Recall: 0.08.</p>"], ["Think in private", "<p>A teacher with a private block keeps the name to itself and starts from the symptoms. Its student searches for symptoms too, and finds the right case report. Recall: 0.42. (The teacher\u2019s query still lets \u201cbone\u201d slip.)</p>"], ["Bending the clues", "<p>Another question asks for a book about an addictive substance made from a flower. The student <b>invents a title</b>, then bends the clue to fit it: maybe the flower is a rose. The real book is about opium.</p>"], ["How often?", "<p><b>How often does the student answer first?</b> In 56% of rollouts without private thinking, against 4.2% with it. Not a clean comparison: the second teacher was also penalized for answering early.</p>"]], DUR = [];
+  STEPS = TEXT.map(function (a, i) { return {label: a[0], caption: a[1], dur: DUR[i] || (STEPS[i] ? STEPS[i].dur : 2.4), draw: function (S, u) { drawStep(i, u); }}; });
+
+  /* ---------- to here; below is the engine, leave as is ---------- */
+
+  var svg = document.getElementById('svg'), bar = document.getElementById('bar'), cap = document.getElementById('cap');
+  var S = build(svg), N = STEPS.length, k = 0, u = 0, paused = false, speed = 1, raf = null, last = null, hold = 0, notified = -1;
+
+  STEPS.forEach(function (s, i) {
+    var b = document.createElement('button'); b.type = 'button'; b.className = 'pill';
+    b.innerHTML = '<span class="n">' + (i + 1) + '</span>' + s.label;
+    b.onclick = function () { goto(i); };
+    bar.appendChild(b);
+    var c = document.createElement('div'); c.innerHTML = s.caption; c.hidden = true; c.dataset.step = i; cap.appendChild(c);
+  });
+  if (N < 2) bar.style.display = 'none';        // one step: the pill bar would only repeat the caption
+  // floating playback bar
+  var ctl = document.createElement('div'); ctl.className = 'controls';
+  ctl.innerHTML = '<button type="button" data-a="prev" title="Previous step (←)">◀ Prev</button>' +
+    '<button type="button" data-a="stop" title="Stop / play (space)">■ Stop</button>' +
+    '<button type="button" data-a="next" title="Next step (→)">Next ▶</button>' +
+    '<button type="button" data-a="replay" title="Replay this step (R)">↻ Replay</button>' +
+    '<span class="pos"></span>' +
+    '<label class="speed" title="Playback speed">speed <input type="range" min="0.25" max="2" step="0.25" value="1"><output>1×</output></label>' +
+    '<span class="hint">space · ← → · R</span>';
+  document.body.appendChild(ctl);
+  var stopBtn = ctl.querySelector('[data-a=stop]'), posEl = ctl.querySelector('.pos'), spIn = ctl.querySelector('input'), spOut = ctl.querySelector('output');
+  ctl.addEventListener('click', function (e) {
+    var b = e.target.closest('button'); if (!b) return;
+    var a = b.dataset.a;
+    if (a === 'prev') goto(k - 1); else if (a === 'next') goto(k + 1); else if (a === 'replay') goto(k); else if (a === 'stop') toggle();
+  });
+  spIn.oninput = function () { speed = Number(spIn.value); spOut.textContent = speed + '×'; };
+
+  function render() {
+    STEPS.forEach(function (s, j) { s.draw(S, j < k ? 1 : j === k ? u : 0); });
+    Array.prototype.forEach.call(bar.querySelectorAll('.pill'), function (b, j) { b.classList.toggle('on', j === k); });
+    Array.prototype.forEach.call(cap.children, function (c, j) { c.hidden = j !== k; });
+    posEl.textContent = (k + 1) + ' / ' + N;
+    if (k !== notified) { notified = k; notify(); }
+  }
+  function notify() {
+    if (embedded) parent.postMessage({type: 'anim-state', id: ANIM_ID, index: k, total: N}, '*');
+  }
+  function tick(now) {
+    if (last !== null) {
+      var dt = Math.min(.1, (now - last) / 1000) * speed;
+      if (paused) { raf = null; last = null; return; }
+      if (u < 1) u = Math.min(1, u + dt / STEPS[k].dur);
+      else if (!DECK) { hold += dt; if (hold > 1.4) { hold = 0; k = (k + 1) % N; u = 0; } }   // standalone loop
+      else { raf = null; last = null; render(); return; }                                                // deck: hold last frame
+    }
+    last = now; render(); raf = requestAnimationFrame(tick);
+  }
+  function run() { if (!raf) { last = null; raf = requestAnimationFrame(tick); } }
+  function goto(i) { var nk = Math.max(0, Math.min(N - 1, i | 0)); u = nk < k ? 1 : 0; k = nk; hold = 0; render(); run(); }   // going back shows the finished step
+  function toggle() { paused = !paused; stopBtn.textContent = paused ? '▶ Play' : '■ Stop'; if (!paused) run(); }
+
+  addEventListener('message', function (e) {
+    var d = e.data; if (!d || d.type !== 'anim-cmd') return;
+    if (d.action === 'goto') goto(Number(d.index) || 0);
+    else if (d.action === 'toggle-play') toggle();
+    else if (d.action === 'replay') goto(k);
+    else if (d.action === 'end') { k = N - 1; u = 1; hold = 0; raf = null; last = null; render(); }   // finished frame, no playback (deck 'show all parts')
+    else if (d.action === 'query') { notified = -1; render(); }
+  });
+  addEventListener('keydown', function (e) {                       // forward navigation keys to the deck
+    if (e.key === 'r' || e.key === 'R') { e.preventDefault(); goto(k); return; }
+    if (!embedded && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) { e.preventDefault(); goto(k + (e.key === 'ArrowRight' ? 1 : -1)); return; }
+    if (embedded && ['ArrowRight','ArrowLeft','t','T','n','N','l','L','m','M','g','G','s','S','p','P'].indexOf(e.key) >= 0) {
+      e.preventDefault(); parent.postMessage({type: 'anim-key', id: ANIM_ID, key: e.key, shiftKey: e.shiftKey}, '*');
+    } else if (e.key === ' ') { e.preventDefault(); toggle(); }
+  });
+
+  window.__goto = goto;                                            // handy for screenshot scripts
+  render(); if (!DECK) run();
+  if (embedded) parent.postMessage({type: 'anim-ready', id: ANIM_ID}, '*');   // tell the deck we can play now (it may have missed our load event)
+})();
+</script>
+</body>
+</html>

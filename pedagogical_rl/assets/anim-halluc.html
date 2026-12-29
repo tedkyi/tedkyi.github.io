@@ -71,7 +71,7 @@ html.embedded .controls .hint { display: none; } html.embedded .controls .speed 
 </head>
 <body>
 <figure>
-  <div class="stage"><svg id="svg" viewBox="0 0 1200 505" role="img" aria-label="A teacher that sees a reference solution writes re-read the provided solution, the student imitates it without the solution in its prompt, and hallucinates at test time while the task reward still passes; leak rates 60 and 66 percent versus 3 and 0 percent"></svg></div>
+  <div class="stage"><svg id="svg" viewBox="0 0 1200 505" role="img" aria-label="An untrained teacher whose prompt holds a reference solution, a student fine-tuned on its text without that solution, and the same student at test time re-reading a solution that does not exist; leak rates 60 and 66 percent versus 3 and 0 percent"></svg></div>
   <div class="bar" id="bar"></div>
   <div class="cap" id="cap"></div>
 </figure>
@@ -118,40 +118,29 @@ html.embedded .controls .hint { display: none; } html.embedded .controls .speed 
   // text with a subscript: setSub(el, 'G_{jump} so far')
   function setSub(e, str) { while (e.firstChild) e.removeChild(e.firstChild); var fs = +e.getAttribute('font-size'), low = false; str.split(/(_\{[^}]*\})/).forEach(function (q) { if (!q) return; var is = q.slice(0, 2) === '_{', t = document.createElementNS('http://www.w3.org/2000/svg', 'tspan'); t.textContent = is ? q.slice(2, -1) : q; if (is) { t.setAttribute('font-size', fs * .72); t.setAttribute('dy', fs * .22); low = true; } else if (low) { t.setAttribute('dy', -fs * .22); low = false; } e.appendChild(t); }); return e; }
   function TS(p, str, x, y, size, weight, fill, anchor) { return setSub(T(p, '', x, y, size, weight, fill, anchor), str); }
-  var STEPS = mkSteps([
-    ['Teacher sees c', 4.2, '<p>An untrained teacher is given a reference solution for a coding problem. It happily writes: \u201cLet me re-read the provided solution.\u201d For the teacher that is true.</p>'],
-    ['Student imitates', 3.4, '<p>The student is fine-tuned on those demonstrations, <b>with the solution removed from its prompt</b>. It learns the phrasing along with everything else.</p>'],
-    ['At test time', 4.6, '<p>At test time the student gets only the problem, yet it still \u201cre-reads\u201d a provided solution that does not exist, or says \u201cthe user provided a solution but it\u2019s incorrect\u201d (paper Fig. 6). It has learned to <b>hallucinate privileged information</b>.</p>'],
-    ['Reward cannot see it', 3.8, '<p>Both final programs pass all the tests. A correctness-only reward gives full marks, so the shortcut is invisible to it. Only a reachability measure, or a leak check, can catch this.</p>'],
-    ['How common', 5.0, '<p>Fine-tuning on an untrained teacher: 60% of math outputs and 66% of molecule outputs refer to information the student never had. With PRL: 3% and 0%. (Leak rate is a regex heuristic: phrases such as \u201creference score\u201d or \u201cwas provided\u201d.)</p>'],
-    ['The agentic version', 5.0, '<p>In search, a student whose teacher had no private thinking asserted an answer before seeing any result in 56% of rollouts, e.g. \u201cthe correct answer is Lupus vulgaris\u201d, then searched for it (mean recall 0.08, vs 0.42 for the other student). Caveat: the better teacher was also penalized for early answers, so the gap is not purely due to private thinking.</p>']
-  ]);
+  var STEPS = [];
   function build(svg0) {
-    var A = G0(svg0), svg = A, NEW = svg0;
-    var g = add(0, G0(svg), 0, .3); R(g, 20, 20, 360, 250, '#FAFAF7'); T(g, 'Teacher (sees problem + solution)', 36, 52, 17, 700, G);
-    R(g, 36, 70, 328, 70, YL, YB, 8, 1.6); T(g, 'reference solution (c)', 52, 98, 15, 700); T(g, 'def main(): ...', 52, 124, 15, 500, DIM);
-    g = add(0, G0(svg), .4, 1); R(g, 36, 160, 328, 90, '#fff', G, 8, 2); T(g, '\u201cLet me re-read the provided', 52, 192, 16, 600, G); T(g, 'solution. The solution gives 0 ...\u201d', 52, 216, 16, 600, G); T(g, 'fine: the teacher can see it', 52, 240, 14, 500, DIM);
-    g = add(1, G0(svg), 0, .5); mk(g, 'path', {d: 'M 390 150 L 440 150', stroke: BL, 'stroke-width': 4, fill: 'none'}); mk(g, 'path', {d: 'M 434 140 L 452 150 L 434 160 Z', fill: BL}); T(g, 'SFT', 396, 128, 15, 700, BL);
-    g = add(1, G0(svg), .2, .7); R(g, 460, 20, 360, 250, '#FAFAF7'); T(g, 'Student in training', 476, 52, 17, 700, BL); R(g, 476, 70, 328, 70, '#fff', RD, 8, 2); T(g, 'prompt: the problem only', 492, 98, 15, 700); T(g, '(no solution here)', 492, 124, 15, 500, RD);
-    g = add(1, G0(svg), .6, 1); R(g, 476, 160, 328, 90, '#fff', BL, 8, 2); T(g, 'learns to write: \u201cLet me re-read', 492, 192, 16, 600, BL); T(g, 'the provided solution ...\u201d', 492, 216, 16, 600, BL);
-    g = add(2, G0(svg), 0, .5); R(g, 860, 20, 320, 250, '#FAFAF7'); T(g, 'Student at test time', 876, 52, 17, 700, BL); R(g, 876, 70, 288, 70, '#fff', RD, 8, 2); T(g, 'prompt: the problem only', 892, 98, 15, 700); T(g, 'no solution exists', 892, 124, 15, 500, RD);
-    g = add(2, G0(svg), .5, 1); R(g, 876, 160, 288, 90, '#FDECEC', RD, 8, 2); T(g, '\u201cThe user provided a', 892, 192, 16, 700, RD); T(g, 'solution but it is incorrect\u201d', 892, 216, 16, 700, RD); T(g, 'hallucinated privileged info', 892, 240, 14, 600, RD);
-    g = add(3, G0(svg), 0, .5); R(g, 20, 300, 1160, 70, '#E8F4EC', G, 10, 1.6); T(g, 'Final program passes all tests \u2192 task reward = 1. The shortcut is invisible to the reward.', 600, 345, 21, 700, G, 'middle');
-    add(4, A, 0, .35, true); var B = G0(NEW); svg = B;
-    var data = [['Math (SFT on untrained teacher vs PRL)', 60, 3], ['Molecules (same comparison)', 66, 0]];
-    data.forEach(function (d, i) { var y = 60 + i * 150, gg = add(4, G0(svg), i * .25, .3 + i * .25); T(gg, d[0], 20, y, 18, 700, INK);
-      R(gg, 20, y + 14, 1120, 36, '#fff', BD, 5); R(gg, 20, y + 14, 1120 * d[1] / 100, 36, '#F4C7C7', RD, 5); T(gg, 'refers to info it never had: ' + d[1] + '%', 32, y + 40, 16, 700, RD);
-      R(gg, 20, y + 58, 1120, 36, '#fff', BD, 5); R(gg, 20, y + 58, Math.max(2, 1120 * d[2] / 100), 36, '#BFE3C8', G, 5); T(gg, 'with PRL: ' + d[2] + '%', 32 + Math.max(0, 1120 * d[2] / 100), y + 84, 16, 700, G); });
-    g = add(4, G0(svg), .8, 1); T(g, 'Percent of student outputs matching a regex for references to privileged info (paper, Sec. 3.3).', 20, 372, 14, 500, DIM);
-    add(5, B, 0, .35, true); svg = NEW;
-    g = add(5, G0(svg), .2, .5); T(g, 'Search task: students trained on two different teachers', 20, 40, 18, 700, INK);
-    g = add(5, G0(svg), .4, .8); R(g, 20, 70, 560, 250, '#FDECEC', RD, 10, 1.6); T(g, 'Teacher with no private thinking', 36, 102, 17, 700, RD); T(g, '“... the correct answer is', 36, 150, 17, 600, INK); T(g, '‘Lupus vulgaris.’”', 36, 176, 17, 600, INK); T(g, 'then it searches for that guess', 36, 216, 16, 500, DIM); T(g, 'mean recall over 8 tries: 0.08', 36, 290, 18, 700, RD);
-    g = add(5, G0(svg), .6, 1); R(g, 620, 70, 560, 250, '#E8F4EC', G, 10, 1.6); T(g, 'Teacher with Pedagogical Thinking', 636, 102, 17, 700, G); T(g, '“The question mentions two cases', 636, 150, 17, 600, INK); T(g, 'in the 2010s involving a shared disorder ...”', 636, 176, 17, 600, INK); T(g, 'then searches from the clues', 636, 216, 16, 500, DIM); T(g, 'mean recall over 8 tries: 0.42', 636, 290, 18, 700, G);
-    g = add(5, G0(svg), .8, 1); T(g, 'Example from the paper\u2019s Fig. 12 (one question).', 20, 360, 14, 500, DIM);
+    var A = G0(svg0), g, X = [20, 432, 844], W = 336;
+    function col(p, i, t, c) { R(p, X[i], 20, W, 262, '#FAFAF7'); T(p, t, X[i] + 16, 52, 18, 700, c); }
+    function arrow(p, x, s) { mk(p, 'path', {d: 'M ' + (x + 8) + ' 150 H ' + (x + 56), stroke: BL, 'stroke-width': 4, fill: 'none'}); mk(p, 'path', {d: 'M ' + (x + 50) + ' 140 L ' + (x + 68) + ' 150 L ' + (x + 50) + ' 160 Z', fill: BL}); T(p, s, x + 38, 130, 15, 700, BL, 'middle'); }
+    g = add(0, G0(A), 0, .3); col(g, 0, 'Untrained teacher', G);
+    R(g, 36, 70, 304, 76, YL, YB, 8, 1.6); T(g, 'prompt: problem', 52, 100, 16, 700); T(g, '+ reference solution', 52, 126, 16, 700, '#7A5F00');
+    g = add(0, G0(A), .4, 1); R(g, 36, 164, 304, 100, '#fff', G, 8, 2); T(g, 'writes a correct solution that', 52, 198, 16, 600, G); T(g, 'refers to the reference', 52, 222, 16, 600, G); T(g, 'true, for the teacher', 52, 248, 15, 500, DIM);
+    g = add(1, G0(A), 0, .4); arrow(g, 356, 'SFT');
+    g = add(1, G0(A), .2, .6); col(g, 1, 'Student in training', BL); R(g, 448, 70, 304, 76, '#fff', RD, 8, 2); T(g, 'prompt: problem only', 464, 100, 16, 700); T(g, 'no solution here', 464, 126, 16, 600, RD);
+    g = add(1, G0(A), .5, 1); R(g, 448, 164, 304, 100, '#fff', BL, 8, 2); T(g, 'learns to refer to', 464, 198, 16, 600, BL); T(g, 'a reference as well', 464, 222, 16, 600, BL); T(g, 'true of nothing it can see', 464, 248, 15, 500, RD);
+    g = add(2, G0(A), 0, .3); arrow(g, 768, 'test'); col(g, 2, 'Student at test time', BL); R(g, 860, 70, 304, 76, '#fff', RD, 8, 2); T(g, 'prompt: problem only', 876, 100, 16, 700); T(g, 'no solution exists', 876, 126, 16, 600, RD);
+    g = add(2, G0(A), .3, .7); R(g, 860, 164, 304, 100, '#FDECEC', RD, 8, 2); T(g, '\u201cLet me re-read the provided', 874, 192, 16, 700, RD); T(g, 'solution. \u2026 perhaps the solution', 874, 218, 16, 700, RD); T(g, 'is from a different problem?\u201d', 874, 244, 16, 700, RD);
+    g = add(2, G0(A), .6, 1); T(g, 'Output excerpt: paper, Fig. 6a', X[2] + W, 306, 14, 500, DIM, 'end');
+    g = add(3, G0(A), 0, .5); R(g, 20, 330, 1160, 76, '#E8F4EC', G, 10, 1.6); T(g, 'The final program passes all tests, so R = 1. The reward never sees the made-up solution.', 600, 376, 21, 700, G, 'middle');
+    add(4, A, 0, .35, true); var B = G0(svg0);
+    [['Math', 60, 3], ['Molecules', 66, 0]].forEach(function (d, i) { var y = 50 + i * 170, gg = add(4, G0(B), i * .25, .3 + i * .25); T(gg, d[0], 20, y, 20, 700, INK);
+      [['SFT, untrained teacher', d[1], '#F4C7C7', RD], ['PRL', d[2], '#BFE3C8', G]].forEach(function (r, j) { var yy = y + 16 + j * 48; T(gg, r[0], 20, yy + 26, 17, 600, r[3]); R(gg, 230, yy, 800, 38, '#fff', BD, 5); R(gg, 230, yy, Math.max(3, 8 * r[1]), 38, r[2], r[3], 5); T(gg, r[1] + '%', 1050, yy + 27, 20, 700, r[3]); }); });
+    g = add(4, G0(B), .8, 1); T(g, 'Share of student outputs that match a phrase filter for information the student never had (paper, Sec. 3.3).', 20, 400, 15, 500, DIM);
     return {};
   }
 
-  var TEXT = [["Teacher sees it", "<p>In a coding task, the teacher sees the problem and a reference solution. It writes \u201cLet me re-read the provided solution.\u201d For the teacher, that is perfectly true.</p>"], ["Student copies it", "<p>The student is trained to reproduce this text, but its own prompt holds only the problem. It learns the phrase without the thing the phrase refers to.</p>"], ["Then invents it", "<p>Later, alone with a problem, it still \u201cre-reads\u201d a solution that is not there, or announces that the user provided one (paper, Fig. 6). It has learned to <b>hallucinate an answer key</b>.</p>"], ["Grades miss it", "<p>Both programs in the paper\u2019s example pass every test. A reward that checks only correctness gives full marks, so nothing discourages the habit.</p>"], ["How common?", "<p><b>How common is this? Very.</b> After imitating an untrained teacher, 60% of math outputs and 66% of chemistry outputs mention information the student never had. With PRL: 3% and 0%. (Counted by matching phrases such as \u201cthe hint\u201d.)</p>"], ["In search", "<p>On the search task, one student named its answer first, then searched for evidence. Students of a teacher that could not think privately did this in 56% of attempts. (The comparison is not perfectly clean; see the ablation slide.)</p>"]], DUR = [];
+  var TEXT = [["Teacher sees it", "<p>In a coding task, the teacher\u2019s prompt holds the problem <b>and</b> a reference solution. It can write about that solution as much as it likes, and for the teacher every word is true.</p>"], ["Student copies it", "<p>The student is fine-tuned on that text, but its prompt holds only the problem. It learns to talk about a solution without ever seeing one.</p>"], ["Then invents it", "<p>At test time the student \u201cre-reads\u201d a provided solution that does not exist, then wonders whether it belongs to another problem (Fig. 6). A second student claims the user supplied one. They <b>hallucinate an answer key</b>.</p>"], ["Grades miss it", "<p>Both programs in the paper\u2019s example pass every test. A reward that checks only correctness gives full marks, so nothing discourages the habit.</p>"], ["How common?", "<p><b>How common is this? Very.</b> After imitating an untrained teacher, 60% of math outputs and 66% of chemistry outputs mention information the student never had. With PRL: 3% and 0%. (Counted by matching phrases such as \u201cthe hint\u201d.)</p>"]], DUR = [];
   STEPS = TEXT.map(function (a, i) { return {label: a[0], caption: a[1], dur: DUR[i] || (STEPS[i] ? STEPS[i].dur : 2.4), draw: function (S, u) { drawStep(i, u); }}; });
 
   /* ---------- to here; below is the engine, leave as is ---------- */
