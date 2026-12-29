@@ -1137,7 +1137,7 @@ h2 .us { display: none; }   /* only the slide menu shows G_jump */
   <h2 class="anim d1">Use the answer to <span class="c-green">write examples worth learning from</span></h2>
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>The target.</b> The paper calls a solution <b>pedagogical</b> if it is <b>correct</b> and also <b>reachable</b>: the student could plausibly write each step itself, given the steps before it.</p><p><b>The insight.</b> A model can often take every step of a solution, yet almost never strings them all together. On-policy RL has to wait for that lucky rollout.</p><p><b>The method.</b> Pedagogical RL (PRL) goes looking for it, using a second copy of the model that is allowed to see the answer.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-overview" data-anim-id="overview" data-anim-total="4" src="assets/anim-overview.html?v=91992268&amp;pause&amp;id=overview" title="Overview of Pedagogical RL"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-overview" data-anim-id="overview" data-anim-total="4" src="assets/anim-overview.html?v=d1f2ed89&amp;pause&amp;id=overview" title="Overview of Pedagogical RL"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>Instead of hoping the student stumbles on a good solution, train a teacher to write one the student could have written.</b></p>
   <aside class="notes">
@@ -1163,7 +1163,7 @@ h2 .us { display: none; }   /* only the slide menu shows G_jump */
   <h2 class="anim d1">If the student never succeeds, <span class="c-red">RL has nothing to learn from</span></h2>
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>What you would try first.</b> On-policy RL. The version shown is <b>GRPO</b>, the paper’s main baseline: sample a group of rollouts per prompt and use reward minus the group mean as the advantage.</p><p><b>Why it breaks.</b> The gradient comes only from the student’s own rollouts. If they all get the same reward, every advantage is zero.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-stall" data-anim-id="stall" data-anim-total="4" src="assets/anim-stall.html?v=3df2b49b&amp;pause&amp;id=stall" title="The on-policy stall: no successes means no gradient"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-stall" data-anim-id="stall" data-anim-total="4" src="assets/anim-stall.html?v=b664aaf8&amp;pause&amp;id=stall" title="The on-policy stall: no successes means no gradient"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>Lesson 1: do not wait for the student to succeed. Use the answer to find a success.</b></p>
   <aside class="notes">
@@ -1202,11 +1202,21 @@ h2 .us { display: none; }   /* only the slide menu shows G_jump */
 <section class="slide" data-section="pitfalls" id="slide-leak">
   <div class="kicker red anim">Pitfall 3 &middot; Leaks</div>
   <h2 class="anim d1">The teacher <span class="c-red">uses facts the student cannot see</span></h2>
+  <div class="pane" data-label="a visible leak">
   <div class="prl-walk anim d1">
-    <div class="prl-idea"><p><b>A second way to cheat.</b> Besides skipping steps, the teacher can use facts the student cannot see. This is a <b>leak</b>.</p><p><b>The example.</b> One of the paper’s tasks is grading: read someone’s flawed math solution and score it from 0 to 10. The teacher is told the reference score, 3.3, and should show how to arrive at it. Instead, it quotes it.</p><p>Some leaks are easy to spot because they surprise the student. Step 3 shows one that is not.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-leak" data-anim-id="leak" data-anim-total="4" src="assets/anim-leak.html?v=6827f060&amp;pause&amp;id=leak" title="Leaks: the answer shows up as a few surprising tokens"></iframe></div>
+    <div class="prl-idea"><p><b>A second way to cheat.</b> Besides skipping steps, the teacher can use facts the student cannot see. This is a <b>leak</b>.</p><p><b>The example.</b> One of the paper’s tasks is grading: read someone’s flawed math solution and score it from 0 to 10. The teacher is told the reference score, 3.3, and should show how to arrive at it. Instead, it quotes it.</p><p>Some leaks are easy to spot, because they surprise the student. This is one of them.</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-leak" data-anim-id="leak" data-anim-total="2" src="assets/anim-leak.html?v=32fcf46d&amp;pause&amp;id=leak" title="Leaks: the answer shows up as a few surprising tokens"></iframe></div>
+  </div>
+  <p class="lead jump-lead anim d2"><b>A visible leak is a few very surprising tokens. An average over the whole solution hides them.</b></p>
+  </div>
+  <div class="pane" data-label="an invisible leak">
+  <div class="prl-walk anim d1">
+    <div class="prl-idea"><p><b>Not every leak surprises the student.</b> If the leaked word was already a plausible guess, a jump score sees nothing wrong.</p><p><b>The example.</b> The student must work out who wrote a book, and the clues leave two candidates. The teacher has also seen the title page: that is its answer key.</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-leak2" data-anim-id="leak2" data-anim-total="2" src="assets/anim-leak2.html?v=c7f83ee2&amp;pause&amp;id=leak2" title="Leaks: the answer shows up as a few surprising tokens"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>Lesson 3: also ask whether knowing the answer is what made a step likely.</b></p>
+  </div>
+
   <aside class="notes">
     <h4>What to say</h4><ul><li>Fig. 3: surprisal over 199 tokens of a privileged teacher; tokens citing the reference score reach 8&ndash;15 nats, mean 0.96. Token values in this animation are made up to match that shape.</li><li>Leak score (preview): window of k tokens where conditioning on c raises the student&rsquo;s log-probability the most.</li></ul>
     <h4>Critical notes</h4><ul><li>Fig. 3 is one example from one task; the paper does not report how often spikes occur across tasks or how the spike rate relates to final performance.</li><li>The leak check compares against the student with c in its prompt, which assumes the student can use c at all. For a model that ignores context, leaks could go undetected.</li><li>The leak-rate metric reported in tables is a regex for phrases like &ldquo;reference score&rdquo;; it misses leaks that are phrased differently.</li></ul>
@@ -1216,23 +1226,30 @@ h2 .us { display: none; }   /* only the slide menu shows G_jump */
 <section class="slide" data-section="pitfalls" id="slide-halluc">
   <div class="kicker red anim">Pitfall 4 &middot; Imitating the teacher anyway</div>
   <h2 class="anim d1">The student learns to <span class="c-red">pretend it has an answer key</span></h2>
-  <div class="pane" data-label="an answer key that is not there">
+  <div class="pane" data-label="the missing solution">
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>Does cheating do real harm?</b> Suppose we ignore these problems and run <b>supervised fine-tuning (SFT)</b> on whatever correct solutions an <b>untrained</b> teacher writes.</p><p>The student picks up the teacher’s habits along with its knowledge, including the habit of consulting an answer key.</p><p>The example is a coding task. The paper prints the two students’ outputs; it does not print the teacher’s text.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-halluc" data-anim-id="halluc" data-anim-total="5" src="assets/anim-halluc.html?v=a6379941&amp;pause&amp;id=halluc" title="Hallucinated privileged information"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-halluc" data-anim-id="halluc" data-anim-total="5" src="assets/anim-halluc.html?v=2c2e3624&amp;pause&amp;id=halluc" title="Hallucinated privileged information"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>Lesson 4: fix the teacher before the student imitates it, and do not trust correctness alone.</b></p>
   </div>
   <div class="pane" data-label="guessing in public">
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>The same habit, in search.</b> These teachers <b>were</b> trained. One may think in a private block first (slide 16); the other reasons in front of the student.</p><p><b>The question</b> describes two patients with pain, swelling and stiffness, and asks for the disorder. The answer is a rare bone disease, <b>fibrodysplasia ossificans progressiva</b>. The question never mentions bone.</p><p><b>Recall</b> is the share of the relevant documents the student finds, averaged over eight rollouts.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-searchex" data-anim-id="searchex" data-anim-total="5" src="assets/anim-searchex.html?v=d7ffa4b3&amp;pause&amp;id=searchex" title="Hallucinated privileged information"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-searchex" data-anim-id="searchex" data-anim-total="3" src="assets/anim-searchex.html?v=401f0e44&amp;pause&amp;id=searchex" title="Hallucinated privileged information"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>A guess that is right for the teacher becomes a guess that is wrong for the student.</b></p>
   </div>
+  <div class="pane" data-label="making the clues fit">
+  <div class="prl-walk anim d1">
+    <div class="prl-idea"><p><b>Another search question</b> asks for a book about an addictive substance made from a particular flower.</p><p><b>The same comparison:</b> one student learned from a teacher that reasons in the open, the other from a teacher with a private block.</p><p>An early guess does more than waste a search. It changes how the student reads the clues.</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-book" data-anim-id="book" data-anim-total="2" src="assets/anim-book.html?v=253f670c&amp;pause&amp;id=book" title="Hallucinated privileged information"></iframe></div>
+  </div>
+  <p class="lead jump-lead anim d2"><b>A student that guesses first reads the clues to fit its guess.</b></p>
+  </div>
 
   <aside class="notes">
-    <h4>What to say</h4><ul><li>The paper does not print the untrained teacher&rsquo;s text for this example, so part 1 describes it instead of quoting it.</li><li>Fig. 6 (code): students SFT&rsquo;d on an untrained teacher re-read a &ldquo;provided solution&rdquo; that is absent; both programs pass all tests.</li><li>Leak rates (Sec. 3.3): math 60% &rarr; 3%, molecules 66% &rarr; 0 with PRL. Part 2: 56% early answers vs 4.2% (base model 5.4%); Fig. 12 recall 0.08 vs 0.42.</li><li>Part 2 uses trained teachers with and without private thinking. The method section explains the private block; here it only matters that one teacher guesses in public.</li><li>Fig. 12 is a training question and Fig. 4 is a second question. Both are single chosen examples.</li></ul>
+    <h4>What to say</h4><ul><li>The paper does not print the untrained teacher&rsquo;s text for this example, so part 1 describes it instead of quoting it.</li><li>Fig. 6 (code): students SFT&rsquo;d on an untrained teacher re-read a &ldquo;provided solution&rdquo; that is absent; both programs pass all tests.</li><li>Leak rates (Sec. 3.3): math 60% &rarr; 3%, molecules 66% &rarr; 0 with PRL. Parts 2 and 3: Fig. 12 recall 0.08 vs 0.42; 56% early answers vs 4.2% (base model 5.4%).</li><li>Parts 2 and 3 use trained teachers with and without private thinking. The method section explains the private block; here it only matters that one teacher guesses in public.</li><li>Fig. 12 is a training question and Fig. 4 is a second question. Both are single chosen examples.</li></ul>
     <h4>Critical notes</h4><ul><li>The BC+ comparison is confounded: the teacher with Pedagogical Thinking was also penalized for answering before any search result. The paper says so.</li><li>The leak rate is a regex heuristic and was not measured on every task (a dash in the tables).</li><li>Whether hallucinated references are harmful in themselves, or only a symptom of lower reachability, is not isolated: the correct programs still pass.</li></ul>
   </aside>
 </section>
@@ -1242,7 +1259,7 @@ h2 .us { display: none; }   /* only the slide menu shows G_jump */
   <h2 class="anim d1">Commenting on the student’s path <span class="c-red">cannot show it a better one</span></h2>
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>What if the roles are reversed?</b> Let the student write, and let the teacher only supervise.</p><p>This is <b>on-policy self-distillation</b> (<b>OPSD</b>), the paper’s second main baseline. The student samples a rollout without the answer. A copy of the model that does see the answer supplies the distillation target at every token.</p><p>The text is the student’s own, so nothing is out of reach. But the feedback is tied to wherever the student happened to go.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-opsd" data-anim-id="opsd" data-anim-total="3" src="assets/anim-opsd.html?v=f3fc2734&amp;pause&amp;id=opsd" title="Why on-policy self-distillation falls short"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-opsd" data-anim-id="opsd" data-anim-total="3" src="assets/anim-opsd.html?v=a4df58d0&amp;pause&amp;id=opsd" title="Why on-policy self-distillation falls short"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>Lesson 5: let the teacher write the whole path, and let the student judge it.</b></p>
   <aside class="notes">
@@ -1268,7 +1285,7 @@ h2 .us { display: none; }   /* only the slide menu shows G_jump */
   <h2 class="anim d1">Train a teacher first, then <span class="c-green">let the student imitate it</span></h2>
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>The trade.</b> Learning to solve a hard problem from nothing is difficult. Learning to <i>explain</i> a solution whose answer you already know is much easier. PRL swaps the first problem for the second.</p><p><b>Step 1: train the teacher</b> with RL. The student is frozen and only gives scores.</p><p><b>Step 2: train the student</b> by SFT on the teacher’s correct solutions, with only the problem in the prompt.</p><p>Optionally, repeat both steps with the improved student.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-recipe" data-anim-id="recipe" data-anim-total="6" src="assets/anim-recipe.html?v=f6ee27b5&amp;pause&amp;id=recipe" title="The Pedagogical RL training loop"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-recipe" data-anim-id="recipe" data-anim-total="6" src="assets/anim-recipe.html?v=c12f1a9f&amp;pause&amp;id=recipe" title="The Pedagogical RL training loop"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>The teacher does the searching, with the answer in hand. The student only imitates what it could almost have written itself.</b></p>
   <aside class="notes">
@@ -1294,7 +1311,7 @@ h2 .us { display: none; }   /* only the slide menu shows G_jump */
   <h2 class="anim d1">Pay for correct <span class="c-green">and</span> reachable: <span class="c-green">multiply, don’t add</span></h2>
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>What should the teacher be paid for?</b> We want two things from the same solution: a correct answer (<b>R</b>, 0 or 1) and steps the student could follow (<b>G</b>, from 0 to 1). The next two slides show how G is computed; for now, treat it as a grade for reachability.</p><p><b>How to combine them?</b> The common choice is a weighted sum. The paper argues for a product.</p><p>The bars show four kinds of solution the teacher might write, and what each would earn.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-product" data-anim-id="product" data-anim-total="4" src="assets/anim-product.html?v=6b38f783&amp;pause&amp;id=product" title="Why multiply correctness by reachability"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-product" data-anim-id="product" data-anim-total="4" src="assets/anim-product.html?v=6d3cbd7c&amp;pause&amp;id=product" title="Why multiply correctness by reachability"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>Key idea: a sum lets the teacher trade one goal for the other. A product makes it earn both in the same solution.</b></p>
   <aside class="notes">
@@ -1309,14 +1326,21 @@ h2 .us { display: none; }   /* only the slide menu shows G_jump */
   <div class="pane" data-label="building the formula">
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>G<sub>jump</sub></b> turns all the jumps in a solution into one reachability score, from 0 (out of reach) to 1.</p><p><b>Think of it as a soft maximum</b> (a log-mean-exp). A plain mean lets easy tokens hide a bad one. A hard maximum goes too far: with two big jumps, fixing one would earn nothing.</p><p><span class="prl-eq">G<sub>jump</sub> =<br>exp[ −(λ/β) · log( (1/T) Σ e<sup>β·d<sub>t</sub></sup> ) ]</span></p><p>Read it from the inside out, in the five steps on the right. T is the number of tokens.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-gbuild" data-anim-id="gbuild" data-anim-total="5" src="assets/anim-gbuild.html?v=134b255d&amp;pause&amp;id=gbuild" title="G_jump, token by token"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-gbuild" data-anim-id="gbuild" data-anim-total="5" src="assets/anim-gbuild.html?v=2b820a3d&amp;pause&amp;id=gbuild" title="G_jump, token by token"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>Key idea: stretch first, average second. Averaging first would bury the one step that matters.</b></p>
   </div>
   <div class="pane" data-label="watching it score">
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>Back to solutions A, B and C</b> from pitfall 2. Back then we could only say what a good score <i>should</i> give them: about 0.1, 0.4 and 0.9. Now we have G<sub>jump</sub>, so we can compute it, one token at a time.</p><p><b>Row 1, jump:</b> this token alone, in nats. Taller is worse.</p><p><b>Row 2, G<sub>jump</sub> so far:</b> the full formula from part 1, applied to all tokens up to this one, with β = 1 and λ = 1. Taller is better.</p><p>The last value is the solution’s score.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-gjump" data-anim-id="gjump" data-anim-total="5" src="assets/anim-gjump.html?v=6f88105e&amp;pause&amp;id=gjump" title="G_jump, token by token"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-gjump" data-anim-id="gjump" data-anim-total="3" src="assets/anim-gjump.html?v=376d6ef8&amp;pause&amp;id=gjump" title="G_jump, token by token"></iframe></div>
+  </div>
+  <p class="lead jump-lead anim d2"><b>The score drops where a step is missing, and stays high when every step is small.</b></p>
+  </div>
+  <div class="pane" data-label="turning the &beta; knob">
+  <div class="prl-walk anim d1">
+    <div class="prl-idea"><p><b>Same three solutions, same formula.</b> Part 2 used β = 1. What happens at other values?</p><p><b>What β does:</b> it sets how strongly the biggest jump dominates the average.</p><p><b>In the paper:</b> 0.25 for search, 0.5 for coding, 1 for molecules and 1.5 for math with Qwen. There is no study of how much the choice matters.</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-beta" data-anim-id="beta" data-anim-total="2" src="assets/anim-beta.html?v=9f9c7061&amp;pause&amp;id=beta" title="G_jump, token by token"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>β is the dial between “look at the average step” and “look at the worst step”.</b></p>
   </div>
@@ -1333,7 +1357,7 @@ h2 .us { display: none; }   /* only the slide menu shows G_jump */
   <div class="pane" data-label="watching it score">
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>G<sub>leak</sub></b> is a second, separate reachability score. It looks for steps that seem natural but really came from the answer.</p><p><b>The test.</b> The student reads the teacher’s solution twice: once without the answer and once with it. If seeing the answer makes a token much less surprising, that token leaks.</p><p><b>The score.</b> A leak can spread over several words, so the paper averages it over every stretch of 10 tokens. The solution is judged by its <b>worst</b> stretch.</p><p>Example: the grading task, where the teacher has been told the score is 3.3.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-gleak" data-anim-id="gleak" data-anim-total="5" src="assets/anim-gleak.html?v=9c6282e0&amp;pause&amp;id=gleak" title="G_leak, token by token"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-gleak" data-anim-id="gleak" data-anim-total="5" src="assets/anim-gleak.html?v=77ed4651&amp;pause&amp;id=gleak" title="G_leak, token by token"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>G<sub>leak</sub> finds the ten-token stretch where knowing the answer helps most, and scores the whole solution by it.</b></p>
   </div>
@@ -1361,7 +1385,7 @@ h2 .us { display: none; }   /* only the slide menu shows G_jump */
   <div class="pane" data-label="the idea">
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>The tension.</b> To find a good explanation, a teacher often works backwards: start from the answer and ask why it is not 8. But the student could not follow that search, so the reachability score punishes it.</p><p><b>The fix</b> is a private scratchpad, called <b>pedagogical thinking</b>. The teacher first thinks for itself, then writes the solution for the student.</p><p>The strip shows <b>one single rollout</b>, read left to right and continuing on the second line. The words are based on the paper’s flight example; the probabilities are made up.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-think" data-anim-id="think" data-anim-total="4" src="assets/anim-think.html?v=38c8c579&amp;pause&amp;id=think" title="Pedagogical Thinking: private search, public demonstration"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-think" data-anim-id="think" data-anim-total="4" src="assets/anim-think.html?v=e99d9564&amp;pause&amp;id=think" title="Pedagogical Thinking: private search, public demonstration"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>The teacher may leap wherever it likes in private, as long as the solution it hands over has no leaps.</b></p>
   </div>
@@ -1384,7 +1408,7 @@ h2 .us { display: none; }   /* only the slide menu shows G_jump */
   <div class="pane" data-label="imitation, then the gate">
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>Step 2 of the loop.</b> The teacher is trained; now the student learns from it by <b>SFT</b> on the correct solutions, with only the problem in the prompt.</p><p><b>One refinement.</b> Even a trained teacher sometimes skips a step. So the paper shrinks the loss, and with it the gradient, on tokens the student still finds very surprising. It calls this <b>surprisal-gated imitation</b>.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-gate" data-anim-id="gate" data-anim-total="5" src="assets/anim-gate.html?v=ee249926&amp;pause&amp;id=gate" title="Surprisal-gated imitation"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-gate" data-anim-id="gate" data-anim-total="5" src="assets/anim-gate.html?v=1be0fed8&amp;pause&amp;id=gate" title="Surprisal-gated imitation"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>The reward filters out bad solutions. The gate scales down the gradient of bad steps inside the good ones.</b></p>
   </div>
@@ -1415,11 +1439,21 @@ h2 .us { display: none; }   /* only the slide menu shows G_jump */
 <section class="slide" data-section="results" id="slide-maze">
   <div class="kicker blue anim">Evidence &middot; The maze (Appendix A)</div>
   <h2 class="anim d1">A world where <span class="c-blue">cheating is easy to spot</span></h2>
+  <div class="pane" data-label="the maze and its cheats">
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>Why a maze?</b> In a language task it is hard to tell whether a teacher cheated. In a maze it is obvious. One walk is a rollout, one move is a token, and stopping at G within 60 steps is a correct answer.</p><p><b>The student</b> starts out moving at random. Four locked gates block its way, and each needs a key.</p><p><b>The teacher</b> is a copy that is drawn toward G. It also has two powers the student lacks: it can <b>walk through a locked gate without the key</b>, and it can <b>jump straight to G</b>.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-maze" data-anim-id="maze" data-anim-total="6" src="assets/anim-maze.html?v=6df99700&amp;pause&amp;id=maze" title="The maze: a controlled test of the reward"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-maze" data-anim-id="maze" data-anim-total="4" src="assets/anim-maze.html?v=dfd10425&amp;pause&amp;id=maze" title="The maze: a controlled test of the reward"></iframe></div>
+  </div>
+  <p class="lead jump-lead anim d2"><b>Padding fools a score that averages the jumps. It does not fool G<sub>jump</sub>.</b></p>
+  </div>
+  <div class="pane" data-label="which reward works?">
+  <div class="prl-walk anim d1">
+    <div class="prl-idea"><p><b>The test.</b> Train five teachers in the maze, each with a different reward. Then let a new student imitate each one.</p><p><b>Two choices to check:</b> multiply or add, and score the worst step or the average step.</p><p><b>Blue</b> shows how often the new student solves the maze alone. The bars on the right show what each teacher learned to do.</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-rewards" data-anim-id="rewards" data-anim-total="2" src="assets/anim-rewards.html?v=a55d2906&amp;pause&amp;id=rewards" title="The maze: a controlled test of the reward"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>Here both design choices are needed: multiply, not add; and score the worst step, not the average.</b></p>
+  </div>
+
   <aside class="notes">
     <h4>What to say</h4><ul><li>60 steps, four gates, four keys. The initial teacher succeeds on half its walks, but only about 1 in 1,280 of those successes avoids a shortcut.</li><li>Route, scores and Table 4 numbers are from the paper; the drawing is a redraw of Fig. 7. Section 2.2 quotes the tuned figures (98% and 97%).</li><li>If the walker loops until time runs out it has perfect reachability and no success, which is what the weight-1.5 sum learns to do.</li></ul>
     <h4>Critical notes</h4><ul><li>An unaffiliated blog (hedwigai) rebuilt the maze from the paper&rsquo;s outline: the product with a hardest-step score worked in 20 of 20 runs and the alternatives gave 0%. Its student was at 79% after 1,500 updates, against the paper&rsquo;s 96%, and 98% after 3,000. The layout and starting odds are its own, so it supports the ranking rather than the exact numbers.</li><li>The maze is built so that a shortcut exists and averaging hides it. It shows the reward can matter, not how much it matters for language models.</li><li>There is no equivalent component ablation (sum vs product, spike vs average) on any of the five language tasks.</li></ul>
@@ -1429,25 +1463,52 @@ h2 .us { display: none; }   /* only the slide menu shows G_jump */
 <section class="slide" data-section="results" id="slide-results">
   <div class="kicker blue anim">Evidence &middot; The five tasks</div>
   <h2 class="anim d1">PRL scores highest on every task, <span class="c-green">by varying margins</span></h2>
+  <div class="pane" data-label="test scores">
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>The main comparison.</b> Every method starts from the same base model and trains on the same problems. Scores are on held-out problems.</p><p><b>The bar to watch is SFT</b>, which imitates an <b>untrained</b> teacher that sees the answer. The gap from SFT to PRL is what training the teacher adds.</p><p>Each panel has its own metric, so compare bars within a panel, not across panels.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-results" data-anim-id="results" data-anim-total="3" src="assets/anim-results.html?v=95e46cae&amp;pause&amp;id=results" title="Results across tasks"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-results" data-anim-id="results" data-anim-total="2" src="assets/anim-results.html?v=01f9d812&amp;pause&amp;id=results" title="Results across tasks"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>PRL wins on all five tasks. The direction is consistent; the exact size of each win is less certain, because the tests are small.</b></p>
+  </div>
+  <div class="pane" data-label="training rollouts">
+  <div class="prl-walk anim d1">
+    <div class="prl-idea"><p><b>How much practice does each method need?</b> Each pair of bars counts training rollouts until the model first reaches the same score.</p><p><b>PRL’s count includes everything:</b> training the teacher, writing the demonstrations, and any RL on the student afterwards.</p><p>A <b>solid</b> bar means the score was reached. A <b>dashed</b> bar means the run ended first.</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-rollouts" data-anim-id="rollouts" data-anim-total="1" src="assets/anim-rollouts.html?v=e70eb5dd&amp;pause&amp;id=rollouts" title="Results across tasks"></iframe></div>
+  </div>
+  <p class="lead jump-lead anim d2"><b>PRL gets there in fewer rollouts. Whether it is also cheaper to train is not shown.</b></p>
+  </div>
+
   <aside class="notes">
-    <h4>What to say</h4><ul><li>SFT means fine-tuning on an <i>untrained</i> privileged teacher. It already beats GRPO and OPSD on hard math (43.9% mean pass@4), so part of the gain comes from simply having a teacher with the answer.</li><li>Step 3: the paper states these three comparisons in different forms. For molecules it compares scores at a similar budget (PRL 8% after 4,680 rollouts, RLT 5% after 4,800); for grading and search it gives rollouts to a fixed score. Here all three are rollouts to a fixed score against GRPO; the molecule GRPO run (about 12,800 rollouts, best about 4%) is read from Fig. 1a.</li><li>Regression 14B on the error metric: NMSE 0.600 for GRPO to 0.554 for PRL, about 8% lower. The instruct 4B regression run (CCC 0.36 to 0.42) is omitted from the chart.</li></ul>
-    <h4>Critical notes</h4><ul><li>Benchmarks are small: AIME 2025 has 30 problems, so 60% to 70% is three problems. No confidence intervals are given for any table; regression uses two seeds and seeds are not stated for most others.</li><li>Training prompts are chosen because the base model fails them, which is where on-policy RL is weakest. Results on easier or mixed data are not shown.</li><li>The curves behind step 3 are noisy, and &ldquo;first reaches&rdquo; rewards a lucky peak. They use validation problems, and for search a subset of the <i>training</i> questions, so they show learning speed rather than held-out performance.</li><li>Baselines may not be equally tuned. Molecule OPSD and &pi;-Distill settings are listed; tuning budgets are not.</li><li>OPSD collapses to 0 on search, below the base model. That looks like an unstable run and makes a weak baseline.</li><li>A comparison with JOLT (Oct 2026), the closest concurrent method, is missing.</li></ul>
+    <h4>What to say</h4><ul><li>SFT means fine-tuning on an <i>untrained</i> privileged teacher. It already beats GRPO and OPSD on hard math (43.9% mean pass@4), so part of the gain comes from simply having a teacher with the answer.</li><li>Part 2: the paper states these three comparisons in different forms. For molecules it compares scores at a similar budget (PRL 8% after 4,680 rollouts, RLT 5% after 4,800); for grading and search it gives rollouts to a fixed score. Here all three are rollouts to a fixed score against GRPO; the molecule GRPO run (about 12,800 rollouts, best about 4%) is read from Fig. 1a.</li><li>Regression 14B on the error metric: NMSE 0.600 for GRPO to 0.554 for PRL, about 8% lower. The instruct 4B regression run (CCC 0.36 to 0.42) is omitted from the chart.</li></ul>
+    <h4>Critical notes</h4><ul><li>Benchmarks are small: AIME 2025 has 30 problems, so 60% to 70% is three problems. No confidence intervals are given for any table; regression uses two seeds and seeds are not stated for most others.</li><li>Training prompts are chosen because the base model fails them, which is where on-policy RL is weakest. Results on easier or mixed data are not shown.</li><li>The curves behind part 2 are noisy, and &ldquo;first reaches&rdquo; rewards a lucky peak. They use validation problems, and for search a subset of the <i>training</i> questions, so they show learning speed rather than held-out performance.</li><li>Baselines may not be equally tuned. Molecule OPSD and &pi;-Distill settings are listed; tuning budgets are not.</li><li>OPSD collapses to 0 on search, below the base model. That looks like an unstable run and makes a weak baseline.</li><li>A comparison with JOLT (Oct 2026), the closest concurrent method, is missing.</li></ul>
   </aside>
 </section>
 
 <section class="slide" data-section="results" id="slide-ablation">
   <div class="kicker blue anim">Evidence &middot; Does private thinking matter?</div>
-  <h2 class="anim d1">Without a scratchpad, <span class="c-red">the teacher does not get easier to follow</span></h2>
+  <h2 class="anim d1">Without a scratchpad, <span class="c-red">reachability does not improve</span></h2>
+  <div class="pane" data-label="the students">
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>The question.</b> Is the reward enough, or does the teacher really need its private scratchpad?</p><p><b>The ablation.</b> One teacher is trained with full PRL and writes private thinking before its solution. A second teacher has no private block, so all of its reasoning is scored and passed on. Each then trains its own student.</p><p><b>Leak rate</b> is the share of a student’s outputs that mention information it was never given.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-ablation" data-anim-id="ablation" data-anim-total="4" src="assets/anim-ablation.html?v=43066dec&amp;pause&amp;id=ablation" title="What Pedagogical Thinking adds"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-ablation" data-anim-id="ablation" data-anim-total="1" src="assets/anim-ablation.html?v=df015514&amp;pause&amp;id=ablation" title="What Pedagogical Thinking adds"></iframe></div>
   </div>
-  <p class="lead jump-lead anim d2"><b>Private thinking is what lets the teacher become more reachable, and it nearly eliminates leaks where leaking was a problem.</b></p>
+  <p class="lead jump-lead anim d2"><b>Private thinking nearly eliminates leaks where leaking was a problem.</b></p>
+  </div>
+  <div class="pane" data-label="the teachers">
+  <div class="prl-walk anim d1">
+    <div class="prl-idea"><p><b>Look at the teachers now, not the students.</b> The curves show each teacher’s G<sub>jump</sub> during training, relative to where it started.</p><p><b>Without a private block,</b> the teacher’s own searching is scored, and it keeps spoiling the score.</p><p><b>With one,</b> the teacher can search as much as it likes and still hand over a clean solution.</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-why" data-anim-id="why" data-anim-total="1" src="assets/anim-why.html?v=851eb67e&amp;pause&amp;id=why" title="What Pedagogical Thinking adds"></iframe></div>
+  </div>
+  <p class="lead jump-lead anim d2"><b>Private thinking is what lets the teacher become more reachable.</b></p>
+  </div>
+  <div class="pane" data-label="after more RL">
+  <div class="prl-walk anim d1">
+    <div class="prl-idea"><p><b>The search task adds a stage.</b> After imitating the teacher, the student continues with on-policy RL.</p><p>So the two students can be compared twice: right after imitation, and again after 500 steps of RL.</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-flip" data-anim-id="flip" data-anim-total="2" src="assets/anim-flip.html?v=aa8b0492&amp;pause&amp;id=flip" title="What Pedagogical Thinking adds"></iframe></div>
+  </div>
+  <p class="lead jump-lead anim d2"><b>The score right after imitation favored the wrong student, and this test cannot say exactly why.</b></p>
+  </div>
+
   <aside class="notes">
     <h4>What to say</h4><ul><li>Early answers on search after imitation: 56.0% without, 4.2% with (base model 5.4%).</li><li>Fig. 5 curves are traced by eye from the plot; the end values 1.5&times;, 6.9&times; and 1.0&times; are printed in the paper.</li></ul>
     <h4>Critical notes</h4><ul><li>The search ablation is confounded by the early-answer penalty, as the authors say. A run with the penalty but no private thinking would settle it.</li><li>The benefit at 14B regression is small (CCC 0.670 to 0.674), so the effect depends on how much the student leaked to begin with.</li><li>On 4B regression, PRL <i>without</i> private thinking (CCC 0.473) is worse than fine-tuning on an untrained teacher (0.622) and about equal to the base model. So for that model the reward alone hurt; the combination is what works.</li></ul>

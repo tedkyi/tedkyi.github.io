@@ -140,8 +140,10 @@ html.embedded .controls .hint { display: none; } html.embedded .controls .speed 
     return {};
   }
 
-  var TEXT = [["Compare students", "<p>On molecules, private thinking takes the leak rate from 30% to 0 and nearly triples accuracy. It also helps the small grading model a lot. The 14B grading model barely changes, but it barely leaked to begin with.</p>"], ["Why does it help?", "<p><b>Why does it help?</b> Without private thinking, the teacher\u2019s reachability (G<sub>jump</sub>) ends no higher than it began, because its own searching keeps spoiling the score. With it, reachability climbs to 1.5 and 6.9 times its starting value.</p>"], ["Rankings flip", "<p>On search, imitation is followed by on-policy RL. The student <b>without</b> private thinking is slightly ahead after imitation (6.3% vs 5.5%) but ends up behind (20.8% vs 25.2%). It had learned to guess first and search second.</p>"], ["A clean test?", "<p><b>Is this a clean test? Not on search.</b> There, the better teacher was also <b>penalized for answering too early</b>. Two things changed at once, as the paper admits, so this comparison cannot say how much is due to private thinking.</p>"]], DUR = [];
-  STEPS = TEXT.map(function (a, i) { return {label: a[0], caption: a[1], dur: DUR[i] || (STEPS[i] ? STEPS[i].dur : 2.4), draw: function (S, u) { drawStep(i, u); }}; });
+  var TEXT = [["Compare students", "<p>On molecules, private thinking takes the leak rate from 30% to 0 and nearly triples accuracy. It also helps the small grading model a lot. The 14B grading model barely changes, but it barely leaked to begin with.</p>"]], DUR = [], OFF = 0, U0 = 0;   // this part shows steps OFF.. of the drawing
+  STEPS = TEXT.map(function (a, i) { return {label: a[0], caption: a[1], dur: DUR[i] || (STEPS[i + OFF] ? STEPS[i + OFF].dur : 2.4), draw: function (S, u) {
+    var j; if (i === 0) { for (j = 0; j < OFF; j++) drawStep(j, 1); u = U0 + (1 - U0) * u; }
+    drawStep(i + OFF, u); if (i === TEXT.length - 1) for (j = i + OFF + 1; j < 10; j++) drawStep(j, 0); }}; });
 
   /* ---------- to here; below is the engine, leave as is ---------- */
 

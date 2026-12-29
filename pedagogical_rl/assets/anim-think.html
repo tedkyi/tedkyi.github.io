@@ -178,8 +178,10 @@ html.embedded .controls .hint { display: none; } html.embedded .controls .speed 
     return {};
   }
 
-  var TEXT = [["Think out loud", "<p>Here the whole rollout is the solution. Tokens 1\u201315 are the teacher\u2019s backwards search; the rest is the explanation it leads to. Both are scored, and the search ruins the score of a good explanation.</p>"], ["Think in private", "<p>Same rollout, same order, but the first 15 tokens are now marked private. Only the explanation is scored, and the score is high.</p>"], ["Reward everything", "<p>The reward comes from the explanation alone, but it trains the <b>whole</b> rollout. So private thoughts the student could never follow are encouraged when they lead to a solution it can.</p>"], ["Pass on the solution", "<p>The private part is then thrown away. The student sees only the problem, and learns to produce the explanation as its own thinking.</p>"]], DUR = [];
-  STEPS = TEXT.map(function (a, i) { return {label: a[0], caption: a[1], dur: DUR[i] || (STEPS[i] ? STEPS[i].dur : 2.4), draw: function (S, u) { drawStep(i, u); }}; });
+  var TEXT = [["Think out loud", "<p>Here the whole rollout is the solution. Tokens 1\u201315 are the teacher\u2019s backwards search; the rest is the explanation it leads to. Both are scored, and the search ruins the score of a good explanation.</p>"], ["Think in private", "<p>Same rollout, same order, but the first 15 tokens are now marked private. Only the explanation is scored, and the score is high.</p>"], ["Reward everything", "<p>The reward comes from the explanation alone, but it trains the <b>whole</b> rollout. So private thoughts the student could never follow are encouraged when they lead to a solution it can.</p>"], ["Pass on the solution", "<p>The private part is then thrown away. The student sees only the problem, and learns to produce the explanation as its own thinking.</p>"]], DUR = [], OFF = 0, U0 = 0;   // this part shows steps OFF.. of the drawing
+  STEPS = TEXT.map(function (a, i) { return {label: a[0], caption: a[1], dur: DUR[i] || (STEPS[i + OFF] ? STEPS[i + OFF].dur : 2.4), draw: function (S, u) {
+    var j; if (i === 0) { for (j = 0; j < OFF; j++) drawStep(j, 1); u = U0 + (1 - U0) * u; }
+    drawStep(i + OFF, u); if (i === TEXT.length - 1) for (j = i + OFF + 1; j < 10; j++) drawStep(j, 0); }}; });
 
   /* ---------- to here; below is the engine, leave as is ---------- */
 

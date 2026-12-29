@@ -164,8 +164,10 @@ html.embedded .controls .hint { display: none; } html.embedded .controls .speed 
     return {};
   }
 
-  var TEXT = [["Only R", "<p>Pay only for correctness and the first three tie. Nothing tells the teacher that explaining every step is better than just stating the answer.</p>"], ["Add G", "<p>So <b>add</b> G. The order looks right, but notice the last bar: a solution that <b>never answers</b> earns almost as much as a correct shortcut, simply for being easy to follow.</p>"], ["Weigh G more", "<p>Raise the weight on G to punish shortcuts, and never answering becomes the <b>best</b> strategy. The paper sees both failures in its maze experiment, coming up later.</p>"], ["Multiply", "<p><b>Multiply</b> and both escapes close. A wrong solution earns 0 however easy it is. A shortcut earns almost 0 however correct it is. The only way to score is to be correct and reachable together.</p>"]], DUR = [];
-  STEPS = TEXT.map(function (a, i) { return {label: a[0], caption: a[1], dur: DUR[i] || (STEPS[i] ? STEPS[i].dur : 2.4), draw: function (S, u) { drawStep(i, u); }}; });
+  var TEXT = [["Only R", "<p>Pay only for correctness and the first three tie. Nothing tells the teacher that explaining every step is better than just stating the answer.</p>"], ["Add G", "<p>So <b>add</b> G. The order looks right, but notice the last bar: a solution that <b>never answers</b> earns almost as much as a correct shortcut, simply for being easy to follow.</p>"], ["Weigh G more", "<p>Raise the weight on G to punish shortcuts, and never answering becomes the <b>best</b> strategy. The paper sees both failures in its maze experiment, coming up later.</p>"], ["Multiply", "<p><b>Multiply</b> and both escapes close. A wrong solution earns 0 however easy it is. A shortcut earns almost 0 however correct it is. The only way to score is to be correct and reachable together.</p>"]], DUR = [], OFF = 0, U0 = 0;   // this part shows steps OFF.. of the drawing
+  STEPS = TEXT.map(function (a, i) { return {label: a[0], caption: a[1], dur: DUR[i] || (STEPS[i + OFF] ? STEPS[i + OFF].dur : 2.4), draw: function (S, u) {
+    var j; if (i === 0) { for (j = 0; j < OFF; j++) drawStep(j, 1); u = U0 + (1 - U0) * u; }
+    drawStep(i + OFF, u); if (i === TEXT.length - 1) for (j = i + OFF + 1; j < 10; j++) drawStep(j, 0); }}; });
 
   /* ---------- to here; below is the engine, leave as is ---------- */
 

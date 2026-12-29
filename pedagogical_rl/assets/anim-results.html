@@ -146,8 +146,10 @@ html.embedded .controls .hint { display: none; } html.embedded .controls .speed 
     return {};
   }
 
-  var TEXT = [["Test scores", "<p>PRL (green) has the highest bar in every panel. The lead is large on molecules, search and APPS coding, moderate on math, and small on LiveCodeBench (LCB) and on grading with the 14B model.</p>"], ["Size of the gain", "<p>The same data as percentage gains over the better of GRPO and OPSD. The biggest percentages start from low scores: 4% to 11% on molecules, 8% to 25% on search. A large gain is not a solved task.</p>"], ["Fewer rollouts?", "<p><b>Does PRL need fewer rollouts? Yes, on these three tasks,</b> even counting the teacher\u2019s. But a rollout is not a fixed cost: the teacher also thinks privately and the student must score it. The paper does not compare total compute.</p>"]], DUR = [];
-  STEPS = TEXT.map(function (a, i) { return {label: a[0], caption: a[1], dur: DUR[i] || (STEPS[i] ? STEPS[i].dur : 2.4), draw: function (S, u) { drawStep(i, u); }}; });
+  var TEXT = [["Test scores", "<p>PRL (green) has the highest bar in every panel. The lead is large on molecules, search and APPS coding, moderate on math, and small on LiveCodeBench (LCB) and on grading with the 14B model.</p>"], ["Size of the gain", "<p>The same data as percentage gains over the better of GRPO and OPSD. The biggest percentages start from low scores: 4% to 11% on molecules, 8% to 25% on search. A large gain is not a solved task.</p>"]], DUR = [], OFF = 0, U0 = 0;   // this part shows steps OFF.. of the drawing
+  STEPS = TEXT.map(function (a, i) { return {label: a[0], caption: a[1], dur: DUR[i] || (STEPS[i + OFF] ? STEPS[i + OFF].dur : 2.4), draw: function (S, u) {
+    var j; if (i === 0) { for (j = 0; j < OFF; j++) drawStep(j, 1); u = U0 + (1 - U0) * u; }
+    drawStep(i + OFF, u); if (i === TEXT.length - 1) for (j = i + OFF + 1; j < 10; j++) drawStep(j, 0); }}; });
 
   /* ---------- to here; below is the engine, leave as is ---------- */
 

@@ -152,8 +152,10 @@ html.embedded .controls .hint { display: none; } html.embedded .controls .speed 
     return {};
   }
 
-  var TEXT = [["A visible leak", "<p>The teacher\u2019s reasoning, token by token. As before, a <b>taller bar means more surprising</b> to the student. Most words are easy, but the ones quoting the reference score tower over the rest. In the paper\u2019s real example they reach 8 to 15 nats.</p>"], ["Averages hide it", "<p>Averaged over the passage, the leak nearly vanishes: the paper\u2019s example averages 0.96 nats over 199 tokens. The same lesson again: an average hides the one place that matters.</p>"], ["An invisible leak", "<p>Suppose the clues narrow a book\u2019s author to Smith or Jones, 50/50. The teacher has seen the title page and writes \u201cSmith\u201d. The student might have guessed that too, so there is no jump. But it never learns how to tell which.</p>"], ["How to catch it?", "<p><b>How can we catch it?</b> Ask the student again, now <b>showing it the title page</b>. \u201cSmith\u201d rises from 50% to 95%, so this word came from the answer key. For a harmless tie such as \u201cauthor\u201d or \u201cwriter\u201d, the title page changes nothing.</p>"]], DUR = [];
-  STEPS = TEXT.map(function (a, i) { return {label: a[0], caption: a[1], dur: DUR[i] || (STEPS[i] ? STEPS[i].dur : 2.4), draw: function (S, u) { drawStep(i, u); }}; });
+  var TEXT = [["A visible leak", "<p>The teacher\u2019s reasoning, token by token. A <b>taller bar is more surprising</b> to the student. The words quoting the reference score tower over the rest. In the paper\u2019s real example they reach 8 to 15 nats.</p>"], ["Averages hide it", "<p>Averaged over the passage, the leak nearly vanishes: the paper\u2019s example averages 0.96 nats over 199 tokens. The same lesson again: an average hides the one place that matters.</p>"]], DUR = [], OFF = 0, U0 = 0;   // this part shows steps OFF.. of the drawing
+  STEPS = TEXT.map(function (a, i) { return {label: a[0], caption: a[1], dur: DUR[i] || (STEPS[i + OFF] ? STEPS[i + OFF].dur : 2.4), draw: function (S, u) {
+    var j; if (i === 0) { for (j = 0; j < OFF; j++) drawStep(j, 1); u = U0 + (1 - U0) * u; }
+    drawStep(i + OFF, u); if (i === TEXT.length - 1) for (j = i + OFF + 1; j < 10; j++) drawStep(j, 0); }}; });
 
   /* ---------- to here; below is the engine, leave as is ---------- */
 
