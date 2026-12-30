@@ -15,7 +15,8 @@
     iframe -> deck  {type:'anim-stills', id, total:N, stills:[{svg, caps:[{n, label, caption}]}]}
                     {type:'anim-state', id, index:k, total:N}   sent whenever the visible step changes
                     {type:'anim-key', id, key, shiftKey}        forwarded keystrokes (the iframe steals focus on click)
-  The deck iframe must carry data-anim-total="N" data-anim-id="<id>" and src=".../anim-template.html?pause&id=<id>".
+  The deck iframe must carry data-anim-total="N" data-anim-id="<id>" and
+  data-src=".../anim-template.html?pause&id=<id>" (data-src, never src: the deck loads it when its slide is close).
   ?pause  = deck-controlled (frozen at step 0 until told to go). Without it the animation loops on its own.
 
   HOW TO ADAPT: edit only STEPS and build(). Each step's draw(S, u) is a PURE function of progress u in [0,1];
@@ -43,8 +44,8 @@ figure { margin: 0; height: 100%; display: flex; flex-direction: column; padding
   display: inline-flex; align-items: center; justify-content: center; }
 .pill.on { border-color: var(--accent); color: var(--text); }
 .pill.on .n { background: var(--accent); color: #fff; }
-/* Floating playback bar. Standalone: always visible. Embedded in the deck: appears when the pointer is over the
-   animation (like the original talk), hidden on touch screens where the deck's own bottom bar has prev / replay / next. */
+/* Floating playback bar. Standalone: always visible. Embedded in the deck: a slim strip at the top right,
+   hidden on touch screens where the deck's own bottom bar has prev / replay / next. */
 .controls { position: fixed; left: 0; right: 0; bottom: 0; height: 46px; z-index: 20; display: flex; align-items: center; justify-content: center; gap: 8px;
   background: rgba(255,255,255,.94); border-top: 1px solid #e3e5e8; font: 500 13px/1 'DM Mono', ui-monospace, monospace; }
 .controls button { font: inherit; color: var(--text); background: #f4f5f6; border: 1px solid #d5d9df; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
@@ -55,23 +56,19 @@ figure { margin: 0; height: 100%; display: flex; flex-direction: column; padding
 .controls .speed output { min-width: 34px; color: var(--text); }
 .controls .hint { position: absolute; right: 14px; color: var(--muted); font-size: 11px; pointer-events: none; }
 html:not(.embedded) figure { padding-bottom: 56px; }
-html.embedded .controls { opacity: 0; transition: opacity .25s ease; }
+/* In the deck: a slim strip above the picture. Always there, never covers anything. */
+html.embedded .controls { left: auto; right: 4px; top: 0; bottom: auto; width: auto; height: 26px; gap: 5px; background: none; border: 0; opacity: .45; font-size: 11px; transition: opacity .25s ease; }
 html.embedded:hover .controls { opacity: 1; }
+html.embedded .controls button { padding: 4px 8px; border-radius: 6px; } html.embedded .controls .hint { display: none; }
+html.embedded .controls .speed { margin-left: 4px; gap: 5px; } html.embedded .controls .speed input { width: 64px; } html.embedded .controls .pos { min-width: 36px; }
 @media (max-width: 760px) { .controls .hint { display: none; } .controls .speed input { width: 64px; } }
 @media (hover: none), (pointer: coarse), (max-width: 560px) { html.embedded .controls { display: none; } }
-
-.cap p { margin: 0; }
-html.embedded figure { padding: 4px 6px 2px; }
-@media print { html.embedded body { zoom: .68; } .controls { display: none !important; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 .cap { margin-top: 6px; font-size: 19px; line-height: 1.38; color: var(--text, #222220); min-height: 4.2em; }
 .cap code { font-size: .85em; } .cap sub { font-size: .72em; }
-html.embedded .pill { font-size: 12.5px; padding: 4px 9px 4px 4px; } html.embedded .bar { gap: 5px; margin-top: 4px; }
+.cap p { margin: 0; }
 html.embedded figure { padding: 28px 6px 0; }
-/* slim playback strip above the picture: always there, never covers anything */
-html.embedded .controls { left: auto; right: 4px; top: 0; bottom: auto; width: auto; height: 26px; gap: 5px; background: none; border: 0; opacity: .45; font-size: 11px; }
-html.embedded:hover .controls { opacity: 1; }
-html.embedded .controls button { padding: 4px 8px; border-radius: 6px; }
-html.embedded .controls .hint { display: none; } html.embedded .controls .speed { margin-left: 4px; gap: 5px; } html.embedded .controls .speed input { width: 64px; } html.embedded .controls .pos { min-width: 36px; }
+@media print { html.embedded body { zoom: .68; } .controls { display: none !important; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+html.embedded .pill { font-size: 12.5px; padding: 4px 9px 4px 4px; } html.embedded .bar { gap: 5px; margin-top: 4px; }
 </style>
 </head>
 <body>
@@ -134,7 +131,7 @@ html.embedded .controls .hint { display: none; } html.embedded .controls .speed 
     g = add(1, G0(svg), 0, .4); R(g, 880, 74, 300, 40, YL, YB, 10, 1.6); T(g, 'privileged c: the answer, 5 hours', 896, 100, 16, 700);
     g = add(0, G0(svg), .2, .6); R(g, 20, 130, 560, 300, '#FAFAF7'); T(g, 'Student: sees only the problem', 40, 162, 19, 700, BL);
     for (var i = 0; i < 8; i++) { var gg = add(0, G0(svg), .4 + i * .05, .6 + i * .05); var x = 50 + (i % 4) * 130, y = 190 + Math.floor(i / 4) * 80; R(gg, x, y, 110, 60, '#fff', RD, 8, 2); T(gg, '\u2717 wrong', x + 55, y + 38, 18, 700, RD, 'middle'); }
-    g = add(0, G0(svg), .8, 1); T(g, '8 attempts, all wrong: no signal to learn from', 40, 372, 17, 600, RD); T(g, '(if success is 1 in 500, that happens 98% of the time)', 40, 400, 15, 500, DIM);
+    g = add(0, G0(svg), .8, 1); T(g, '8 attempts, all wrong: no signal to learn from', 40, 372, 17, 600, RD);
     g = add(1, G0(svg), .2, .6); R(g, 620, 130, 560, 300, '#FAFAF7'); T(g, 'Teacher: same model, also sees c', 640, 162, 19, 700, G);
     g = add(1, G0(svg), .5, 1); R(g, 640, 190, 520, 64, '#fff', G, 8, 2); T(g, 'Boston is 3 hours ahead, so 8 \u2212 3 = 5 hours.  \u2713', 656, 230, 17, 600, G);
     g = add(2, G0(svg), 0, .5); R(g, 640, 276, 250, 100, '#fff', RD, 8, 2); T(g, 'Jump', 656, 304, 17, 700, RD); T(g, 'a step the student', 656, 330, 15, 500, DIM); T(g, 'would almost never take', 656, 352, 15, 500, DIM);
@@ -144,7 +141,7 @@ html.embedded .controls .hint { display: none; } html.embedded .controls .speed 
     return {};
   }
 
-  var TEXT = [["The problem", "<p>On a hard problem the model, our <b>student</b>, almost never succeeds. At a success rate of 1 in 500, a group of eight rollouts contains no success 98% of the time, so on-policy RL gets no signal.</p>"], ["A teacher", "<p>So make a copy of the same model and show it the answer. This <b>teacher</b> finds correct solutions easily. Perhaps the student can learn from those instead.</p>"], ["Two ways to cheat", "<p>Left alone, the teacher cheats. It <b>jumps</b> to the answer without the steps in between, or it <b>leaks</b>, using facts that only the answer key contains. A student cannot learn much from either.</p>"], ["Reward teaching", "<p>So train the teacher to teach. It is rewarded only when a solution is correct <b>and</b> the student could have followed it. The student is then fine-tuned on those solutions.</p>"]], DUR = [], OFF = 0, U0 = 0, KEEP = [];   // this part shows steps OFF.. of the drawing
+  var TEXT = [["The problem", "<p>On a hard problem the <b>student</b> almost never succeeds, so on-policy RL has nothing to reinforce.</p>"], ["A teacher", "<p>So make a copy of the same model and show it the answer. This <b>teacher</b> finds correct solutions easily. Perhaps the student can learn from those instead.</p>"], ["Two ways to cheat", "<p>Left alone, the teacher cheats. It <b>jumps</b> to the answer, writing steps the student never would, so its text is far from on-policy. Or it <b>leaks</b>, using facts found only in the answer key. Neither teaches the student much.</p>"], ["Reward teaching", "<p>So train the teacher itself with RL. Its reward needs a correct answer <b>and</b> steps the student could take. Jumps and leaks are found from the student\u2019s own token probabilities, with no separate judge model. Then the student imitates it.</p>"]], DUR = [], OFF = 0, U0 = 0, KEEP = [];   // this part shows steps OFF.. of the drawing
   STEPS = TEXT.map(function (a, i) { return {label: a[0], caption: a[1], still: KEEP.indexOf(i) >= 0 ? true : undefined, dur: DUR[i] || (STEPS[i + OFF] ? STEPS[i + OFF].dur : 2.4), draw: function (S, u) {
     var j; if (i === 0) { for (j = 0; j < OFF; j++) drawStep(j, 1); u = U0 + (1 - U0) * u; }
     drawStep(i + OFF, u); if (i === TEXT.length - 1) for (j = i + OFF + 1; j < 10; j++) drawStep(j, 0); }}; });

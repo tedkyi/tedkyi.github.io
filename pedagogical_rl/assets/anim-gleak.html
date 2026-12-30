@@ -15,7 +15,8 @@
     iframe -> deck  {type:'anim-stills', id, total:N, stills:[{svg, caps:[{n, label, caption}]}]}
                     {type:'anim-state', id, index:k, total:N}   sent whenever the visible step changes
                     {type:'anim-key', id, key, shiftKey}        forwarded keystrokes (the iframe steals focus on click)
-  The deck iframe must carry data-anim-total="N" data-anim-id="<id>" and src=".../anim-template.html?pause&id=<id>".
+  The deck iframe must carry data-anim-total="N" data-anim-id="<id>" and
+  data-src=".../anim-template.html?pause&id=<id>" (data-src, never src: the deck loads it when its slide is close).
   ?pause  = deck-controlled (frozen at step 0 until told to go). Without it the animation loops on its own.
 
   HOW TO ADAPT: edit only STEPS and build(). Each step's draw(S, u) is a PURE function of progress u in [0,1];
@@ -43,8 +44,8 @@ figure { margin: 0; height: 100%; display: flex; flex-direction: column; padding
   display: inline-flex; align-items: center; justify-content: center; }
 .pill.on { border-color: var(--accent); color: var(--text); }
 .pill.on .n { background: var(--accent); color: #fff; }
-/* Floating playback bar. Standalone: always visible. Embedded in the deck: appears when the pointer is over the
-   animation (like the original talk), hidden on touch screens where the deck's own bottom bar has prev / replay / next. */
+/* Floating playback bar. Standalone: always visible. Embedded in the deck: a slim strip at the top right,
+   hidden on touch screens where the deck's own bottom bar has prev / replay / next. */
 .controls { position: fixed; left: 0; right: 0; bottom: 0; height: 46px; z-index: 20; display: flex; align-items: center; justify-content: center; gap: 8px;
   background: rgba(255,255,255,.94); border-top: 1px solid #e3e5e8; font: 500 13px/1 'DM Mono', ui-monospace, monospace; }
 .controls button { font: inherit; color: var(--text); background: #f4f5f6; border: 1px solid #d5d9df; border-radius: 8px; padding: 8px 12px; cursor: pointer; }
@@ -55,23 +56,19 @@ figure { margin: 0; height: 100%; display: flex; flex-direction: column; padding
 .controls .speed output { min-width: 34px; color: var(--text); }
 .controls .hint { position: absolute; right: 14px; color: var(--muted); font-size: 11px; pointer-events: none; }
 html:not(.embedded) figure { padding-bottom: 56px; }
-html.embedded .controls { opacity: 0; transition: opacity .25s ease; }
+/* In the deck: a slim strip above the picture. Always there, never covers anything. */
+html.embedded .controls { left: auto; right: 4px; top: 0; bottom: auto; width: auto; height: 26px; gap: 5px; background: none; border: 0; opacity: .45; font-size: 11px; transition: opacity .25s ease; }
 html.embedded:hover .controls { opacity: 1; }
+html.embedded .controls button { padding: 4px 8px; border-radius: 6px; } html.embedded .controls .hint { display: none; }
+html.embedded .controls .speed { margin-left: 4px; gap: 5px; } html.embedded .controls .speed input { width: 64px; } html.embedded .controls .pos { min-width: 36px; }
 @media (max-width: 760px) { .controls .hint { display: none; } .controls .speed input { width: 64px; } }
 @media (hover: none), (pointer: coarse), (max-width: 560px) { html.embedded .controls { display: none; } }
-
-.cap p { margin: 0; }
-html.embedded figure { padding: 4px 6px 2px; }
-@media print { html.embedded body { zoom: .68; } .controls { display: none !important; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 .cap { margin-top: 6px; font-size: 19px; line-height: 1.38; color: var(--text, #222220); min-height: 4.2em; }
 .cap code { font-size: .85em; } .cap sub { font-size: .72em; }
-html.embedded .pill { font-size: 12.5px; padding: 4px 9px 4px 4px; } html.embedded .bar { gap: 5px; margin-top: 4px; }
+.cap p { margin: 0; }
 html.embedded figure { padding: 28px 6px 0; }
-/* slim playback strip above the picture: always there, never covers anything */
-html.embedded .controls { left: auto; right: 4px; top: 0; bottom: auto; width: auto; height: 26px; gap: 5px; background: none; border: 0; opacity: .45; font-size: 11px; }
-html.embedded:hover .controls { opacity: 1; }
-html.embedded .controls button { padding: 4px 8px; border-radius: 6px; }
-html.embedded .controls .hint { display: none; } html.embedded .controls .speed { margin-left: 4px; gap: 5px; } html.embedded .controls .speed input { width: 64px; } html.embedded .controls .pos { min-width: 36px; }
+@media print { html.embedded body { zoom: .68; } .controls { display: none !important; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+html.embedded .pill { font-size: 12.5px; padding: 4px 9px 4px 4px; } html.embedded .bar { gap: 5px; margin-top: 4px; }
 </style>
 </head>
 <body>

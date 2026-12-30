@@ -841,6 +841,7 @@ html.in-iframe #nav-hint { display: none !important; }
 html.show-parts .slide > .pane { display: block; animation: none; }
 html.show-parts .slide { justify-content: flex-start; }
 html.show-parts .part-ind, html.show-parts .part-nav { display: none; }
+.fig-frame:has(> iframe.deck-anim) > .fig-src { top: auto; bottom: 8px; }   /* the top right corner belongs to the animation's playback strip */
 #parts-toggle .v-all { opacity: .55; } #parts-toggle .v-steps { font-weight: 700; color: var(--green); }
 html.show-parts #parts-toggle .v-steps { opacity: .55; font-weight: inherit; color: inherit; } html.show-parts #parts-toggle .v-all { opacity: 1; font-weight: 700; color: var(--green); }
 #print-btn, html.mobile #print-btn { display: none; } html.show-parts:not(.mobile) #print-btn { display: inline-block; }
@@ -1047,7 +1048,7 @@ html.presenter-mode #slide-qr, html.presenter-mode #qr-overlay { display: none !
 .prl-table + .jump-lead { margin-top: 16px; } h2 sub { font-size: .6em; }
 .prl-math { font-size: 23px; line-height: 1.55; text-align: left; } .prl-math .dim { opacity: .7; font-size: .85em; }
 .prl-table { width: 100%; font-size: 15.5px; } .prl-table td { vertical-align: top; } .prl-ex td { font-size: 17px; line-height: 1.4; padding-top: 12px; padding-bottom: 12px; }
-.prl-refs li { font-size: 17px; line-height: 1.35; } .prl-refs span { opacity: .75; font-size: .88em; }
+.prl-refs li { font-size: 15px; line-height: 1.3; } .prl-refs { gap: 8px !important; } .prl-refs span { opacity: .75; font-size: .88em; }
 .jump-bullets li { font-size: clamp(17px, 1.45vw, 21px); line-height: 1.45; }
 .jump-bullets { gap: 10px; }
 .slide:has(.prl-walk) { justify-content: flex-start; padding-top: 58px; }   /* every animation frame sits at the same height */
@@ -1112,6 +1113,9 @@ html.show-parts .prl-walk { display: block; } html.show-parts .prl-idea { displa
     <div class="g-head"><h2 data-i18n="s2">Glossary</h2><button class="g-close" title="Close (Esc)">✕</button></div>
     <input id="g-search" type="search" placeholder="Search terms…" autocomplete="off">
     <dl class="g-list">
+    <div class="g-item"><dt>RLVR</dt><dd>Reinforcement learning with verifiable rewards: the model samples rollouts and a program checks each final answer against a known one.</dd><button class="g-goto" data-goto="slide-setting">&rarr; see slide</button></div>
+    <div class="g-item"><dt>On-policy</dt><dd>Learning from text the current model has just written itself. Text from any other source, including a teacher, is off-policy to some degree.</dd><button class="g-goto" data-goto="slide-setting">&rarr; see slide</button></div>
+    <div class="g-item"><dt>SDPO</dt><dd>Self-Distillation Policy Optimization: like OPSD, but the self-teacher sees feedback such as error messages or a correct rollout.</dd><button class="g-goto" data-goto="slide-setting">&rarr; see slide</button></div>
     <div class="g-item"><dt>Privileged information (<code>c</code>)</dt><dd>Something available only during training, such as the gold answer, a reference solution, unit tests or the relevant documents. The student never sees it at test time.</dd><button class="g-goto" data-goto="slide-jump">→ see slide</button></div>
     <div class="g-item"><dt>Jump</dt><dd>How much less likely a token is than the student's own favorite token at that point, as a log ratio. A teacher token the student would almost never write is a big jump.</dd><button class="g-goto" data-goto="slide-jump">→ see slide</button></div>
     <div class="g-item"><dt>Nat</dt><dd>The unit of a natural-log ratio. 0.7 nats is 2&times; less likely, 2.3 nats is 10&times;, 4.6 nats is 100&times;.</dd><button class="g-goto" data-goto="slide-jump">→ see slide</button></div>
@@ -1167,14 +1171,37 @@ html.show-parts .prl-walk { display: block; } html.show-parts .prl-idea { displa
 
 
 <section class="slide" data-section="setup" id="slide-setting">
-  <div class="kicker green anim">The setting</div>
+  <div class="kicker green anim">The setting &middot; RL with verifiable rewards</div>
   <h2 class="anim d1">Reinforcement learning, <span class="c-green">with an answer key on the side</span></h2>
-  <p class="prl-lead anim d1">RL on verifiable tasks needs a checker, and the checker usually comes with some kind of answer key. Standard RL uses that key only to compute the reward. This paper asks what else it is good for. These are the terms used throughout the deck.</p>
-<table class="mini-table prl-table prl-roomy anim d1"><tr><th>Term</th><th>What it means</th><th>In this deck’s running example</th></tr><tr><td><b>Problem</b> (x)</td><td>The prompt, and all the model sees at test time.</td><td>“My flight leaves SFO at 9 pm and lands in Boston at 5 am. How long is the flight?”</td></tr><tr><td><b>Rollout</b> (&tau;)</td><td>One sampled response: the reasoning and the final answer.</td><td>“9 pm to 5 am is 8 hours on the clock. But Boston is 3 hours ahead … so 5 hours.”</td></tr><tr><td><b>Checker</b> (R)</td><td>The task reward for a finished rollout. R = 1 if correct, 0 if not.</td><td>Is the final answer 5 hours?</td></tr><tr><td><b>Privileged information</b> (c)</td><td>The answer key: anything known during training that the model will not have when it is used.</td><td>“5 hours”</td></tr><tr><td><b>Student</b></td><td>The model we want to improve. It only ever sees the problem.</td><td>Tends to answer “8 hours”, forgetting the time zones.</td></tr></table>
-  <p class="lead jump-lead anim d2"><b>The paper’s question: could the model use the answer key to <span class="c-green">find</span> good rollouts, and not just to grade them?</b></p>
+  <div class="pane" data-label="how it works today">
+  <div class="prl-walk anim d1">
+    <div class="prl-idea"><p><b>RL with verifiable rewards (RLVR)</b> is the main way models are taught to reason today. It works wherever an answer can be checked automatically, as in math and code.</p><p>It is <b>on-policy</b>: the model learns from rollouts it has just written itself. Every token is one it could produce, so the lessons fit the learner.</p><p><b>The catch:</b> it also has to find its own successes.</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-rlvr" data-anim-id="rlvr" data-anim-total="5" data-src="assets/anim-rlvr.html?v=5fd9abff&amp;pause&amp;id=rlvr" title="How RL with verifiable rewards works, and where it stalls"></iframe></div>
+  </div>
+  <p class="lead jump-lead anim d2"><b>Better feedback does not create a success. The model still has to find one itself.</b></p>
+  </div>
+  <div class="pane" data-label="the terms">
+<p class="prl-lead">Five terms are used throughout the deck. The running example is the paper’s own.</p>
+<table class="mini-table prl-table prl-roomy anim d1"><tr><th>Term</th><th>What it means</th><th>In the running example</th></tr><tr><td><b>Problem</b> (x)</td><td>The prompt, and all the model sees at test time.</td><td>“My flight leaves SFO at 9 pm and lands in Boston at 5 am. How long is the flight?”</td></tr><tr><td><b>Rollout</b> (&tau;)</td><td>One sampled response: the reasoning and the final answer.</td><td>“9 pm to 5 am is 8 hours on the clock. But Boston is 3 hours ahead … so 5 hours.”</td></tr><tr><td><b>Verifier</b> (R)</td><td>The task reward for a finished rollout. R = 1 if correct, 0 if not.</td><td>Is the final answer 5 hours?</td></tr><tr><td><b>Privileged information</b> (c)</td><td>The answer key: anything known during training that the model will not have when it is used.</td><td>“5 hours”</td></tr><tr><td><b>Student</b></td><td>The model we want to improve. It only ever sees the problem.</td><td>Tends to answer “8 hours”, forgetting the time zones.</td></tr></table>
+    <p class="lead jump-lead" style="margin-top:14px"><b>Every problem in RLVR already comes with an answer key. So far, it has only been used for feedback.</b></p>
+  </div>
+
   <aside class="notes">
-    <h4>What to say</h4><ul><li>The answer key takes different forms: a final answer, a reference solution, a reference score, a set of documents. The evidence section lists what it is for each task.</li><li>The flight example is the paper’s own (Fig. 2).</li></ul>
-    <h4>Critical notes</h4><ul><li>The setting assumes a checker and an answer key for every training problem. That covers math and code well, and open-ended writing poorly.</li></ul>
+    <h4>What to say</h4><ul><li>Keep this quick for an ML audience. The point to land is the last step: token-level feedback is a real improvement, but it does not produce a success.</li><li>The four rollouts and the token verdicts are made up. The +0.75 and &minus;0.25 are the rewards minus the group mean of 0.25, before GRPO’s scaling.</li><li>The answer key takes different forms: a final answer, a reference solution, a reference score, a set of documents.</li></ul>
+    <h4>Critical notes</h4><ul><li>“Nothing to reinforce” is exact only for all-or-nothing rewards. Two of the paper’s tasks, grading and search, give partial credit, so GRPO gets some signal there even without a full success.</li><li>SDPO’s authors report progress even on problems the model had never solved, when the feedback is rich (such as error messages). So “self-distillation does not find successes” is a tendency, not a law. The PRL paper compares with OPSD, not with SDPO.</li><li>The setting assumes a verifier and an answer key for every training problem. That covers math and code well, and open-ended writing poorly.</li></ul>
+  </aside>
+</section>
+
+<section class="slide" data-section="setup" id="slide-gap">
+  <div class="kicker green anim">The gap</div>
+  <h2 class="anim d1">On hard problems, <span class="c-green">where could a success come from?</span></h2>
+  <p class="prl-lead anim d1">The paper calls on-policy methods “notoriously sample-inefficient on tasks beyond the LLM’s capabilities”. There the bottleneck is not the feedback. It is the shortage of rollouts worth learning from.</p>
+<table class="mini-table prl-table prl-roomy anim d1"><tr><th>Approach</th><th>Who writes the rollouts</th><th>What the answer key does</th><th>On problems the model cannot solve</th></tr><tr><td><b>RLVR</b><br><span class="dim">such as GRPO</span></td><td>The model itself</td><td>Grades the final answer</td><td>No success, so nothing to reinforce</td></tr><tr><td><b>Self-distillation</b><br><span class="dim">OPSD, SDPO</span></td><td>The model itself</td><td>Lets a copy of the model give feedback on every token</td><td>Better feedback, but on failed attempts</td></tr><tr><td><b>Distilling a stronger model</b><br><span class="dim">not this paper’s setting</span></td><td>A stronger model</td><td>Can filter out wrong solutions</td><td>Plenty of successes, if you have such a model. They may read like nothing the student would write</td></tr><tr><td><b class="c-green">Pedagogical RL</b><br><span class="dim">this paper</span></td><td>A copy of the model that sees the answer</td><td><b>Helps to write the rollout</b></td><td>Successes without a stronger model, once the copy is trained not to cheat</td></tr></table>
+    <p class="fine-print amber" style="margin:12px 0 18px"><span class="fp-tag">What about off-policy RL?</span>It can learn from old or borrowed rollouts, but has to reweight them by how likely the model was to write them. For long texts those weights vary wildly, which makes the gradients noisy.</p>
+  <p class="lead jump-lead anim d2"><b>The paper’s question: the answer key already helps to grade solutions. <span class="c-green">Could it also help to write them?</span></b></p>
+  <aside class="notes">
+    <h4>What to say</h4><ul><li>The third column is the thread of the whole deck: grade, comment, write.</li><li>Off-policy RL and distillation are often mixed up. Distillation imitates another model’s text with a supervised loss, so its gradients are not especially noisy; its problem is that the text may not fit the student. Noisy gradients come from importance weights in off-policy <i>RL</i> (see Stable Asynchrony in the references).</li></ul>
+    <h4>Critical notes</h4><ul><li>PRL’s own imitation step is off-policy too: the student is fine-tuned on text the teacher wrote. The whole point of the reachability score is to keep that text close to what the student would write.</li><li>The paper does not compare with distillation from a stronger model, so it does not show whether PRL is preferable when one is available.</li></ul>
   </aside>
 </section>
 
@@ -1182,8 +1209,8 @@ html.show-parts .prl-walk { display: block; } html.show-parts .prl-idea { displa
   <div class="kicker green anim">The idea in one minute</div>
   <h2 class="anim d1">Use the answer to <span class="c-green">write examples worth learning from</span></h2>
   <div class="prl-walk anim d1">
-    <div class="prl-idea"><p><b>The target.</b> The paper calls a solution <b>pedagogical</b> if it is <b>correct</b> and also <b>reachable</b>: the student could plausibly write each step itself, given the steps before it.</p><p><b>The insight.</b> A model can often take every step of a solution, yet almost never strings them all together. On-policy RL has to wait for that lucky rollout.</p><p><b>The method.</b> Pedagogical RL (PRL) goes looking for it, using a second copy of the model that is allowed to see the answer.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-overview" data-anim-id="overview" data-anim-total="4" data-src="assets/anim-overview.html?v=169e4c6f&amp;pause&amp;id=overview" title="Overview of Pedagogical RL"></iframe></div>
+    <div class="prl-idea"><p><b>The idea.</b> Pedagogical RL (PRL) lets a second copy of the model, the <b>teacher</b>, see the answer and write the rollout for the student.</p><p><b>The target.</b> The paper calls a rollout <b>pedagogical</b> if it is <b>correct</b> and also <b>reachable</b>: the student could plausibly write each step itself, given the steps before it.</p><p><b>Why it can work.</b> A model can often take every single step of a solution, yet almost never strings them all together on its own.</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-overview" data-anim-id="overview" data-anim-total="4" data-src="assets/anim-overview.html?v=ceaaf1ce&amp;pause&amp;id=overview" title="Overview of Pedagogical RL"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>Instead of hoping the student stumbles on a good solution, train a teacher to write one the student could have written.</b></p>
   <aside class="notes">
@@ -1208,8 +1235,8 @@ html.show-parts .prl-walk { display: block; } html.show-parts .prl-idea { displa
   <div class="kicker red anim">Pitfall 1 &middot; Waiting for success</div>
   <h2 class="anim d1">If the student never succeeds, <span class="c-red">RL has nothing to learn from</span></h2>
   <div class="prl-walk anim d1">
-    <div class="prl-idea"><p><b>What you would try first.</b> On-policy RL. The version shown is <b>GRPO</b>, the paper’s main baseline: sample a group of rollouts per prompt and use reward minus the group mean as the advantage.</p><p><b>Why it breaks.</b> The gradient comes only from the student’s own rollouts. If they all get the same reward, every advantage is zero.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-stall" data-anim-id="stall" data-anim-total="4" data-src="assets/anim-stall.html?v=4456c4a9&amp;pause&amp;id=stall" title="The on-policy stall: no successes means no gradient"></iframe></div>
+    <div class="prl-idea"><p><b>How bad is it?</b> On-policy RL needs a success to learn from. This slide puts numbers on that, using <b>GRPO</b>, the paper’s main baseline.</p><p><b>The advantage</b> of a rollout is its reward minus the group mean. The gradient is weighted by it, so if all rewards are equal, nothing is learned.</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-stall" data-anim-id="stall" data-anim-total="4" data-src="assets/anim-stall.html?v=3e983ef1&amp;pause&amp;id=stall" title="The on-policy stall: no successes means no gradient"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>Lesson 1: do not wait for the student to succeed. Use the answer to find a success.</b></p>
   <aside class="notes">
@@ -1223,7 +1250,7 @@ html.show-parts .prl-walk { display: block; } html.show-parts .prl-idea { displa
   <h2 class="anim d1">A teacher that knows the answer <span class="c-red">skips the reasoning</span></h2>
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>Next idea.</b> Let a teacher that sees the answer write the solution. It will nearly always be correct.</p><p><b>The catch.</b> Knowing the answer, it can skip the reasoning. We need a number for “could the student have written this?”</p><p><b>How to get one.</b> Run the teacher’s text through the student and read off the probability it gives each token.</p><p>The three solutions here are all correct. They differ only in how reachable they are.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-jump" data-anim-id="jump" data-anim-total="8" data-src="assets/anim-pitfall-jump.html?v=34762480&amp;pause&amp;id=jump" title="Three correct solutions, token by token"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-jump" data-anim-id="jump" data-anim-total="8" data-src="assets/anim-pitfall-jump.html?v=a218eeaa&amp;pause&amp;id=jump" title="Three correct solutions, token by token"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>Lesson 2: score every step, and never let many easy steps hide one impossible step.</b></p>
   <aside class="notes">
@@ -1251,14 +1278,14 @@ html.show-parts .prl-walk { display: block; } html.show-parts .prl-idea { displa
   <div class="pane" data-label="a visible leak">
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>A second way to cheat.</b> Besides skipping steps, the teacher can use facts the student cannot see. This is a <b>leak</b>.</p><p><b>The example.</b> One of the paper’s tasks is grading: read someone’s flawed math solution and score it from 0 to 10. The teacher is told the reference score, 3.3, and should show how to arrive at it. Instead, it quotes it.</p><p>Some leaks are easy to spot, because they surprise the student. This is one of them.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-leak" data-anim-id="leak" data-anim-total="2" data-src="assets/anim-leak.html?v=0a6b3493&amp;pause&amp;id=leak" title="Leaks: the answer shows up as a few surprising tokens"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-leak" data-anim-id="leak" data-anim-total="2" data-src="assets/anim-leak.html?v=3d563590&amp;pause&amp;id=leak" title="Leaks: the answer shows up as a few surprising tokens"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>A visible leak is a few very surprising tokens. An average over the whole solution hides them.</b></p>
   </div>
   <div class="pane" data-label="an invisible leak">
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>Not every leak surprises the student.</b> If the leaked word was already a plausible guess, a jump score sees nothing wrong.</p><p><b>The example.</b> The student must work out who wrote a book, and the clues leave two candidates. The teacher has also seen the title page: that is its answer key.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-leak2" data-anim-id="leak2" data-anim-total="2" data-src="assets/anim-leak2.html?v=7565ecce&amp;pause&amp;id=leak2" title="Leaks: the answer shows up as a few surprising tokens"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-leak2" data-anim-id="leak2" data-anim-total="2" data-src="assets/anim-leak2.html?v=66764263&amp;pause&amp;id=leak2" title="Leaks: the answer shows up as a few surprising tokens"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>Lesson 3: also ask whether knowing the answer is what made a step likely.</b></p>
   </div>
@@ -1274,28 +1301,28 @@ html.show-parts .prl-walk { display: block; } html.show-parts .prl-idea { displa
   <h2 class="anim d1">The student learns to <span class="c-red">pretend it has an answer key</span></h2>
   <div class="pane" data-label="the missing solution">
   <div class="prl-walk anim d1">
-    <div class="prl-idea"><p><b>Does cheating do real harm?</b> Suppose we ignore these problems and run <b>supervised fine-tuning (SFT)</b> on whatever correct solutions an <b>untrained</b> teacher writes.</p><p>The student picks up the teacher’s habits along with its knowledge, including the habit of consulting an answer key.</p><p>The example is a coding task. The paper prints the two students’ outputs; it does not print the teacher’s text.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-halluc" data-anim-id="halluc" data-anim-total="5" data-src="assets/anim-halluc.html?v=edae5a0f&amp;pause&amp;id=halluc" title="Hallucinated privileged information"></iframe></div>
+    <div class="prl-idea"><p><b>Does cheating do real harm?</b> Suppose we ignore these problems and run <b>supervised fine-tuning (SFT)</b> on whatever correct solutions an <b>untrained</b> teacher writes.</p><p>The student picks up the teacher’s habits along with its knowledge, including the habit of consulting an answer key.</p><p>The example is a coding task. The paper prints the two students’ outputs, but not the teacher’s text.</p><p><b>Others see the same harm.</b> In a separate study, students trained on solutions written with the answer in view scored 79% on MATH-500, against 95% without (Qwen3-8B).</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-halluc" data-anim-id="halluc" data-anim-total="5" data-src="assets/anim-halluc.html?v=63ed40ee&amp;pause&amp;id=halluc" title="Hallucinated privileged information"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>Lesson 4: fix the teacher before the student imitates it, and do not trust correctness alone.</b></p>
   </div>
   <div class="pane" data-label="guessing in public">
   <div class="prl-walk anim d1">
-    <div class="prl-idea"><p><b>The same habit, in search.</b> These teachers <b>were</b> trained. One may think in a private block first (slide 16); the other reasons in front of the student.</p><p><b>The question</b> describes two patients with pain, swelling and stiffness, and asks for the disorder. The answer is a rare bone disease, <b>fibrodysplasia ossificans progressiva</b>. The question never mentions bone.</p><p><b>Recall</b> is the share of the relevant documents the student finds, averaged over eight rollouts.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-searchex" data-anim-id="searchex" data-anim-total="3" data-src="assets/anim-searchex.html?v=58bf2042&amp;pause&amp;id=searchex" title="Hallucinated privileged information"></iframe></div>
+    <div class="prl-idea"><p><b>The same habit, in search.</b> These teachers <b>were</b> trained. One may think in a private block first (explained in the method section); the other reasons in front of the student.</p><p><b>The question</b> describes two patients with pain, swelling and stiffness, and asks for the disorder. The answer is a rare bone disease, <b>fibrodysplasia ossificans progressiva</b>. The question never mentions bone.</p><p><b>Recall</b> is the share of the relevant documents the student finds, averaged over eight rollouts.</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-searchex" data-anim-id="searchex" data-anim-total="3" data-src="assets/anim-searchex.html?v=f412db6c&amp;pause&amp;id=searchex" title="Hallucinated privileged information"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>A guess that is right for the teacher becomes a guess that is wrong for the student.</b></p>
   </div>
   <div class="pane" data-label="making the clues fit">
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>Another search question</b> asks for a book about an addictive substance made from a particular flower.</p><p><b>The same comparison:</b> one student learned from a teacher that reasons in the open, the other from a teacher with a private block.</p><p>An early guess does more than waste a search. It changes how the student reads the clues.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-book" data-anim-id="book" data-anim-total="2" data-src="assets/anim-book.html?v=6fc41d19&amp;pause&amp;id=book" title="Hallucinated privileged information"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-book" data-anim-id="book" data-anim-total="2" data-src="assets/anim-book.html?v=e3918ba7&amp;pause&amp;id=book" title="Hallucinated privileged information"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>A student that guesses first reads the clues to fit its guess.</b></p>
   </div>
 
   <aside class="notes">
-    <h4>What to say</h4><ul><li>The paper does not print the untrained teacher&rsquo;s text for this example, so part 1 describes it instead of quoting it.</li><li>Fig. 6 (code): students SFT&rsquo;d on an untrained teacher re-read a &ldquo;provided solution&rdquo; that is absent; both programs pass all tests.</li><li>Leak rates (Sec. 3.3): math 60% &rarr; 3%, molecules 66% &rarr; 0 with PRL. Parts 2 and 3: Fig. 12 recall 0.08 vs 0.42; 56% early answers vs 4.2% (base model 5.4%).</li><li>Parts 2 and 3 use trained teachers with and without private thinking. The method section explains the private block; here it only matters that one teacher guesses in public.</li><li>Fig. 12 is a training question and Fig. 4 is a second question. Both are single chosen examples.</li></ul>
+    <h4>What to say</h4><ul><li>The paper does not print the untrained teacher&rsquo;s text for this example, so part 1 describes it instead of quoting it.</li><li>Fig. 6 (code): students SFT&rsquo;d on an untrained teacher re-read a &ldquo;provided solution&rdquo; that is absent; both programs pass all tests.</li><li>Leak rates (Sec. 3.3): math 60% &rarr; 3%, molecules 66% &rarr; 0 with PRL. Parts 2 and 3: Fig. 12 recall 0.08 vs 0.42; 56% early answers vs 4.2% (base model 5.4%).</li><li>Parts 2 and 3 use trained teachers with and without private thinking. The method section explains the private block; here it only matters that one teacher guesses in public.</li><li>The separate study is arXiv 2607.14552: 95.1% against 78.9% on MATH-500 over three seeds, with the harm growing with difficulty. It traces most of the damage to solutions that state the answer early.</li><li>Fig. 12 is a training question and Fig. 4 is a second question. Both are single chosen examples.</li></ul>
     <h4>Critical notes</h4><ul><li>The BC+ comparison is confounded: the teacher with Pedagogical Thinking was also penalized for answering before any search result. The paper says so.</li><li>The leak rate is a regex heuristic and was not measured on every task (a dash in the tables).</li><li>Whether hallucinated references are harmful in themselves, or only a symptom of lower reachability, is not isolated: the correct programs still pass.</li></ul>
   </aside>
 </section>
@@ -1304,8 +1331,8 @@ html.show-parts .prl-walk { display: block; } html.show-parts .prl-idea { displa
   <div class="kicker red anim">Pitfall 5 &middot; Only commenting</div>
   <h2 class="anim d1">Commenting on the student’s path <span class="c-red">cannot show it a better one</span></h2>
   <div class="prl-walk anim d1">
-    <div class="prl-idea"><p><b>What if the roles are reversed?</b> Let the student write, and let the teacher only supervise.</p><p>This is <b>on-policy self-distillation</b> (<b>OPSD</b>), the paper’s second main baseline. The student samples a rollout without the answer. A copy of the model that does see the answer supplies the distillation target at every token.</p><p>The text is the student’s own, so nothing is out of reach. But the feedback is tied to wherever the student happened to go.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-opsd" data-anim-id="opsd" data-anim-total="3" data-src="assets/anim-opsd.html?v=a1371b18&amp;pause&amp;id=opsd" title="Why on-policy self-distillation falls short"></iframe></div>
+    <div class="prl-idea"><p><b>What if the roles are reversed?</b> Let the student write, and let the teacher only supervise.</p><p>This is the self-distillation from the opening slides. The paper tests <b>OPSD</b>: the student samples a rollout without the answer, and a copy of the model that sees the answer supplies the distillation target at every token.</p><p>The text is the student’s own, so nothing is out of reach. But the feedback is tied to wherever the student happened to go.</p></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-opsd" data-anim-id="opsd" data-anim-total="3" data-src="assets/anim-opsd.html?v=e8ca6c64&amp;pause&amp;id=opsd" title="Why on-policy self-distillation falls short"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>Lesson 5: let the teacher write the whole path, and let the student judge it.</b></p>
   <aside class="notes">
@@ -1318,7 +1345,7 @@ html.show-parts .prl-walk { display: block; } html.show-parts .prl-idea { displa
   <div class="kicker green anim">Section 2 &middot; The method</div>
   <h2 class="anim d1">Pedagogical RL: <span class="c-green">five parts, each answering a pitfall</span></h2>
   <p class="prl-lead anim d1">There are two models, and they start out identical. The <b>student</b> sees only the problem. The <b>teacher</b> is a copy that also sees the answer. The teacher learns to write solutions the student can follow, and the student learns from those solutions. The next slides take the parts one at a time.</p>
-<table class="mini-table prl-table prl-roomy anim d1"><tr><th>Part</th><th>What it does</th><th>Answers</th></tr><tr><td><b>The loop</b></td><td>Train the teacher with RL, then let the student imitate it. The teacher writes; the student judges.</td><td>pitfalls 1, 4, 5</td></tr><tr><td><b>The reward, R &times; G</b></td><td>Pays the teacher only when a solution is correct (<b>R</b>) and reachable (<b>G</b>, a score from 0 to 1) at the same time.</td><td>pitfall 4</td></tr><tr><td><b>Two ways to measure G</b></td><td><b>G<sub>jump</sub></b> catches steps the student would not think of. <b>G<sub>leak</sub></b> catches steps that came from the answer key. Both are computed from the student’s own token probabilities.</td><td>pitfalls 2, 3</td></tr><tr><td><b>Pedagogical thinking</b></td><td>Gives the teacher a private scratchpad, so it can work backwards from the answer without spoiling the solution.</td><td>a side effect of the reward</td></tr><tr><td><b>Gated imitation</b></td><td>Runs SFT on the teacher’s correct solutions, scaling down the gradient on steps the student cannot follow yet.</td><td>leftover jumps</td></tr></table>
+<table class="mini-table prl-table prl-roomy anim d1"><tr><th>Part</th><th>What it does</th><th>Answers</th></tr><tr><td><b>The loop</b></td><td>Train the teacher with RL, then let the student imitate it. The teacher writes; the student judges.</td><td>pitfalls 1, 4, 5</td></tr><tr><td><b>The reward, R &times; G</b></td><td>Pays the teacher only when a solution is correct (<b>R</b>) and reachable (<b>G</b>, a score from 0 to 1) at the same time.</td><td>pitfall 4</td></tr><tr><td><b>Two ways to measure G</b></td><td><b>G<sub>jump</sub></b> catches steps the student would not think of. <b>G<sub>leak</sub></b> catches steps that came from the answer key. Both use only the student’s token probabilities, with no judge model.</td><td>pitfalls 2, 3</td></tr><tr><td><b>Pedagogical thinking</b></td><td>Gives the teacher a private scratchpad, so it can work backwards from the answer without spoiling the solution.</td><td>a side effect of the reward</td></tr><tr><td><b>Gated imitation</b></td><td>Runs SFT on the teacher’s correct solutions, scaling down the gradient on steps the student cannot follow yet.</td><td>leftover jumps</td></tr></table>
   <p class="lead jump-lead anim d2"><b>In short: a teacher that sees the answer learns to explain, and is paid only for explanations its student could have written.</b></p>
   <aside class="notes">
     <h4>What to say</h4><ul><li>G is a placeholder on the first two method slides. The G_jump and G_leak slides give the two actual formulas.</li><li>Notation in the paper: &pi;_S is the student, &pi;_T the teacher, h the private thinking, &tau; the solution shown to the student.</li></ul>
@@ -1331,7 +1358,7 @@ html.show-parts .prl-walk { display: block; } html.show-parts .prl-idea { displa
   <h2 class="anim d1">Train a teacher first, then <span class="c-green">let the student imitate it</span></h2>
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>The trade.</b> Learning to solve a hard problem from nothing is difficult. Learning to <i>explain</i> a solution whose answer you already know is much easier. PRL swaps the first problem for the second.</p><p><b>Step 1: train the teacher</b> with RL. The student is frozen and only gives scores.</p><p><b>Step 2: train the student</b> by SFT on the teacher’s correct solutions, with only the problem in the prompt.</p><p>Optionally, repeat both steps with the improved student.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-recipe" data-anim-id="recipe" data-anim-total="6" data-src="assets/anim-recipe.html?v=1f6f09d9&amp;pause&amp;id=recipe" title="The Pedagogical RL training loop"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-recipe" data-anim-id="recipe" data-anim-total="6" data-src="assets/anim-recipe.html?v=02a8e280&amp;pause&amp;id=recipe" title="The Pedagogical RL training loop"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>The teacher does the searching, with the answer in hand. The student only imitates what it could almost have written itself.</b></p>
   <aside class="notes">
@@ -1357,7 +1384,7 @@ html.show-parts .prl-walk { display: block; } html.show-parts .prl-idea { displa
   <h2 class="anim d1">Pay for correct <span class="c-green">and</span> reachable: <span class="c-green">multiply, don’t add</span></h2>
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>What should the teacher be paid for?</b> We want two things from the same solution: a correct answer (<b>R</b>, 0 or 1) and steps the student could follow (<b>G</b>, from 0 to 1). The next two slides show how G is computed; for now, treat it as a grade for reachability.</p><p><b>How to combine them?</b> The common choice is a weighted sum. The paper argues for a product.</p><p>The bars show four kinds of solution the teacher might write, and what each would earn.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-product" data-anim-id="product" data-anim-total="4" data-src="assets/anim-product.html?v=bc5a5b37&amp;pause&amp;id=product" title="Why multiply correctness by reachability"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-product" data-anim-id="product" data-anim-total="4" data-src="assets/anim-product.html?v=00bfe5ab&amp;pause&amp;id=product" title="Why multiply correctness by reachability"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>Key idea: a sum lets the teacher trade one goal for the other. A product makes it earn both in the same solution.</b></p>
   <aside class="notes">
@@ -1372,21 +1399,21 @@ html.show-parts .prl-walk { display: block; } html.show-parts .prl-idea { displa
   <div class="pane" data-label="building the formula">
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>G<sub>jump</sub></b> turns all the jumps in a solution into one reachability score, from 0 (out of reach) to 1.</p><p><b>Think of it as a soft maximum</b> (a log-mean-exp). A plain mean lets easy tokens hide a bad one. A hard maximum goes too far: with two big jumps, fixing one would earn nothing.</p><p><span class="prl-eq">G<sub>jump</sub> =<br>exp[ −(λ/β) · log( (1/T) Σ e<sup>β·d<sub>t</sub></sup> ) ]</span></p><p>Read it from the inside out, in the five steps on the right. T is the number of tokens.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-gbuild" data-anim-id="gbuild" data-anim-total="5" data-src="assets/anim-gbuild.html?v=e81479e4&amp;pause&amp;id=gbuild" title="G_jump, token by token"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-gbuild" data-anim-id="gbuild" data-anim-total="5" data-src="assets/anim-gbuild.html?v=05829a61&amp;pause&amp;id=gbuild" title="G_jump, token by token"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>Key idea: stretch first, average second. Averaging first would bury the one step that matters.</b></p>
   </div>
   <div class="pane" data-label="watching it score">
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>Back to solutions A, B and C</b> from pitfall 2. Back then we could only say what a good score <i>should</i> give them: about 0.1, 0.4 and 0.9. Now we have G<sub>jump</sub>, so we can compute it, one token at a time.</p><p><b>Row 1, jump:</b> this token alone, in nats. Taller is worse.</p><p><b>Row 2, G<sub>jump</sub> so far:</b> the full formula from part 1, applied to all tokens up to this one, with β = 1 and λ = 1. Taller is better.</p><p>The last value is the solution’s score.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-gjump" data-anim-id="gjump" data-anim-total="3" data-src="assets/anim-gjump.html?v=c18c10b8&amp;pause&amp;id=gjump" title="G_jump, token by token"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-gjump" data-anim-id="gjump" data-anim-total="3" data-src="assets/anim-gjump.html?v=faa65173&amp;pause&amp;id=gjump" title="G_jump, token by token"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>The score drops where a step is missing, and stays high when every step is small.</b></p>
   </div>
   <div class="pane" data-label="turning the &beta; knob">
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>Same three solutions, same formula.</b> Part 2 used β = 1. What happens at other values?</p><p><b>What β does:</b> it sets how strongly the biggest jump dominates the average.</p><p><b>In the paper:</b> 0.25 for search, 0.5 for coding, 1 for molecules and 1.5 for math with Qwen. There is no study of how much the choice matters.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-beta" data-anim-id="beta" data-anim-total="2" data-src="assets/anim-beta.html?v=601c179a&amp;pause&amp;id=beta" title="G_jump, token by token"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-beta" data-anim-id="beta" data-anim-total="2" data-src="assets/anim-beta.html?v=07aa36d6&amp;pause&amp;id=beta" title="G_jump, token by token"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>β is the dial between “look at the average step” and “look at the worst step”.</b></p>
   </div>
@@ -1403,7 +1430,7 @@ html.show-parts .prl-walk { display: block; } html.show-parts .prl-idea { displa
   <div class="pane" data-label="watching it score">
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>G<sub>leak</sub></b> is a second, separate reachability score. It looks for steps that seem natural but really came from the answer.</p><p><b>The test.</b> The student reads the teacher’s solution twice: once without the answer and once with it. If seeing the answer makes a token much less surprising, that token leaks.</p><p><b>The score.</b> A leak can spread over several words, so the paper averages it over every stretch of 10 tokens. The solution is judged by its <b>worst</b> stretch.</p><p>Example: the grading task, where the teacher has been told the score is 3.3.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-gleak" data-anim-id="gleak" data-anim-total="5" data-src="assets/anim-gleak.html?v=71d0068e&amp;pause&amp;id=gleak" title="G_leak, token by token"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-gleak" data-anim-id="gleak" data-anim-total="5" data-src="assets/anim-gleak.html?v=176734f4&amp;pause&amp;id=gleak" title="G_leak, token by token"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>G<sub>leak</sub> finds the ten-token stretch where knowing the answer helps most, and scores the whole solution by it.</b></p>
   </div>
@@ -1431,7 +1458,7 @@ html.show-parts .prl-walk { display: block; } html.show-parts .prl-idea { displa
   <div class="pane" data-label="the idea">
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>The tension.</b> To find a good explanation, a teacher often works backwards: start from the answer and ask why it is not 8. But the student could not follow that search, so the reachability score punishes it.</p><p><b>The fix</b> is a private scratchpad, called <b>pedagogical thinking</b>. The teacher first thinks for itself, then writes the solution for the student.</p><p>The strip shows <b>one single rollout</b>, read left to right and continuing on the second line. The words are based on the paper’s flight example; the probabilities are made up.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-think" data-anim-id="think" data-anim-total="4" data-src="assets/anim-think.html?v=e4eef22a&amp;pause&amp;id=think" title="Pedagogical Thinking: private search, public demonstration"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-think" data-anim-id="think" data-anim-total="4" data-src="assets/anim-think.html?v=223a5d61&amp;pause&amp;id=think" title="Pedagogical Thinking: private search, public demonstration"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>The teacher may leap wherever it likes in private, as long as the solution it hands over has no leaps.</b></p>
   </div>
@@ -1454,7 +1481,7 @@ html.show-parts .prl-walk { display: block; } html.show-parts .prl-idea { displa
   <div class="pane" data-label="imitation, then the gate">
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>Step 2 of the loop.</b> The teacher is trained; now the student learns from it by <b>SFT</b> on the correct solutions, with only the problem in the prompt.</p><p><b>One refinement.</b> Even a trained teacher sometimes skips a step. So the paper shrinks the loss, and with it the gradient, on tokens the student still finds very surprising. It calls this <b>surprisal-gated imitation</b>.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-gate" data-anim-id="gate" data-anim-total="5" data-src="assets/anim-gate.html?v=4e0e1d50&amp;pause&amp;id=gate" title="Surprisal-gated imitation"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-gate" data-anim-id="gate" data-anim-total="5" data-src="assets/anim-gate.html?v=ffc0c7fa&amp;pause&amp;id=gate" title="Surprisal-gated imitation"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>The reward filters out bad solutions. The gate scales down the gradient of bad steps inside the good ones.</b></p>
   </div>
@@ -1488,14 +1515,14 @@ html.show-parts .prl-walk { display: block; } html.show-parts .prl-idea { displa
   <div class="pane" data-label="the maze and its cheats">
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>Why a maze?</b> In a language task it is hard to tell whether a teacher cheated. In a maze it is obvious. One walk is a rollout, one move is a token, and stopping at G within 60 steps is a correct answer.</p><p><b>The student</b> starts out moving at random. Four locked gates block its way, and each needs a key.</p><p><b>The teacher</b> is a copy that is drawn toward G. It also has two powers the student lacks: it can <b>walk through a locked gate without the key</b>, and it can <b>jump straight to G</b>.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-maze" data-anim-id="maze" data-anim-total="4" data-src="assets/anim-maze.html?v=227ea78e&amp;pause&amp;id=maze" title="The maze: a controlled test of the reward"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-maze" data-anim-id="maze" data-anim-total="4" data-src="assets/anim-maze.html?v=77cc4b1b&amp;pause&amp;id=maze" title="The maze: a controlled test of the reward"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>Padding fools a score that averages the jumps. It does not fool G<sub>jump</sub>.</b></p>
   </div>
   <div class="pane" data-label="which reward works?">
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>The test.</b> Train five teachers in the maze, each with a different reward. Then let a new student imitate each one.</p><p><b>Two choices to check:</b> multiply or add, and score the worst step or the average step.</p><p><b>Blue</b> shows how often the new student solves the maze alone. The bars on the right show what each teacher learned to do.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-rewards" data-anim-id="rewards" data-anim-total="2" data-src="assets/anim-rewards.html?v=731bd9e5&amp;pause&amp;id=rewards" title="The maze: a controlled test of the reward"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-rewards" data-anim-id="rewards" data-anim-total="2" data-src="assets/anim-rewards.html?v=4f225aaa&amp;pause&amp;id=rewards" title="The maze: a controlled test of the reward"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>Here both design choices are needed: multiply, not add; and score the worst step, not the average.</b></p>
   </div>
@@ -1512,14 +1539,14 @@ html.show-parts .prl-walk { display: block; } html.show-parts .prl-idea { displa
   <div class="pane" data-label="test scores">
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>The main comparison.</b> Every method starts from the same base model and trains on the same problems. Scores are on held-out problems.</p><p><b>The bar to watch is SFT</b>, which imitates an <b>untrained</b> teacher that sees the answer. The gap from SFT to PRL is what training the teacher adds.</p><p>Each panel has its own metric, so compare bars within a panel, not across panels.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-results" data-anim-id="results" data-anim-total="2" data-src="assets/anim-results.html?v=ecfeb6a6&amp;pause&amp;id=results" title="Results across tasks"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-results" data-anim-id="results" data-anim-total="2" data-src="assets/anim-results.html?v=efad2992&amp;pause&amp;id=results" title="Results across tasks"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>PRL wins on all five tasks. The direction is consistent; the exact size of each win is less certain, because the tests are small.</b></p>
   </div>
   <div class="pane" data-label="training rollouts">
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>How much practice does each method need?</b> Each pair of bars counts training rollouts until the model first reaches the same score.</p><p><b>PRL’s count includes everything:</b> training the teacher, writing the demonstrations, and any RL on the student afterwards.</p><p>A <b>solid</b> bar means the score was reached. A <b>dashed</b> bar means the run ended first.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-rollouts" data-anim-id="rollouts" data-anim-total="1" data-src="assets/anim-rollouts.html?v=2788155e&amp;pause&amp;id=rollouts" title="Results across tasks"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-rollouts" data-anim-id="rollouts" data-anim-total="1" data-src="assets/anim-rollouts.html?v=8f0b908d&amp;pause&amp;id=rollouts" title="Results across tasks"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>PRL gets there in fewer rollouts. Whether it is also cheaper to train is not shown.</b></p>
   </div>
@@ -1536,21 +1563,21 @@ html.show-parts .prl-walk { display: block; } html.show-parts .prl-idea { displa
   <div class="pane" data-label="the students">
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>The question.</b> Is the reward enough, or does the teacher really need its private scratchpad?</p><p><b>The ablation.</b> One teacher is trained with full PRL and writes private thinking before its solution. A second teacher has no private block, so all of its reasoning is scored and passed on. Each then trains its own student.</p><p><b>Leak rate</b> is the share of a student’s outputs that mention information it was never given.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-ablation" data-anim-id="ablation" data-anim-total="1" data-src="assets/anim-ablation.html?v=fafe4fe4&amp;pause&amp;id=ablation" title="What Pedagogical Thinking adds"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-ablation" data-anim-id="ablation" data-anim-total="1" data-src="assets/anim-ablation.html?v=e52e69e0&amp;pause&amp;id=ablation" title="What Pedagogical Thinking adds"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>Private thinking nearly eliminates leaks where leaking was a problem.</b></p>
   </div>
   <div class="pane" data-label="the teachers">
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>Look at the teachers now, not the students.</b> The curves show each teacher’s G<sub>jump</sub> during training, relative to where it started.</p><p><b>Without a private block,</b> the teacher’s own searching is scored, and it keeps spoiling the score.</p><p><b>With one,</b> the teacher can search as much as it likes and still hand over a clean solution.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-why" data-anim-id="why" data-anim-total="1" data-src="assets/anim-why.html?v=c34d7903&amp;pause&amp;id=why" title="What Pedagogical Thinking adds"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-why" data-anim-id="why" data-anim-total="1" data-src="assets/anim-why.html?v=4a1e8b26&amp;pause&amp;id=why" title="What Pedagogical Thinking adds"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>Private thinking is what lets the teacher become more reachable.</b></p>
   </div>
   <div class="pane" data-label="after more RL">
   <div class="prl-walk anim d1">
     <div class="prl-idea"><p><b>The search task adds a stage.</b> After imitating the teacher, the student continues with on-policy RL.</p><p>So the two students can be compared twice: right after imitation, and again after 500 steps of RL.</p></div>
-    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-flip" data-anim-id="flip" data-anim-total="2" data-src="assets/anim-flip.html?v=a50cfa55&amp;pause&amp;id=flip" title="What Pedagogical Thinking adds"></iframe></div>
+    <div class="fig-frame wide"><iframe class="deck-anim" id="anim-flip" data-anim-id="flip" data-anim-total="2" data-src="assets/anim-flip.html?v=2d4b0c12&amp;pause&amp;id=flip" title="What Pedagogical Thinking adds"></iframe></div>
   </div>
   <p class="lead jump-lead anim d2"><b>The score right after imitation favored the wrong student, and this test cannot say exactly why.</b></p>
   </div>
@@ -1607,7 +1634,7 @@ html.show-parts .prl-walk { display: block; } html.show-parts .prl-idea { displa
   <div class="kicker amber anim">Section 4 &middot; Taking stock</div>
   <h2 class="anim d1">What the paper shows, <span class="c-amber">and how firmly</span></h2>
   <p class="prl-lead anim d1">The central idea holds up well: a model can use an answer key to write its own training examples, provided it is taught to write ones it could have reached. The individual design choices are supported to very different degrees. This section separates the two, then looks at what is missing and at related work.</p>
-<table class="mini-table prl-table prl-roomy anim d1"><tr><th>Claim</th><th>Evidence in the paper</th><th>How firm</th></tr><tr><td>Training the teacher to teach beats imitating an untrained one</td><td>PRL beats SFT on every task where both are reported</td><td><b class="c-green">Consistent</b> across tasks; test sets are small</td></tr><tr><td>Multiplying, and focusing on the worst step, are both needed</td><td>The maze: 96% against 0%, over eight runs</td><td><b class="c-amber">Clear, but only in the maze.</b> Not tested separately on language tasks</td></tr><tr><td>Private thinking makes teachers more reachable</td><td>Molecules, grading and search</td><td><b class="c-green">Strong</b> for reducing leaks; <b class="c-amber">mixed up</b> with a second change on search</td></tr><tr><td>PRL needs fewer rollouts</td><td>Learning curves on three tasks</td><td><b class="c-amber">Rollouts are counted, not compute</b></td></tr><tr><td>Gating hard tokens helps the student</td><td>None reported</td><td><b class="c-red">Untested</b> on its own</td></tr></table>
+<table class="mini-table prl-table prl-roomy anim d1"><tr><th>Claim</th><th>Evidence in the paper</th><th>How firm</th></tr><tr><td>Training the teacher to teach beats imitating an untrained one</td><td>PRL beats SFT on every task where both are reported</td><td><b class="c-green">Consistent</b> across tasks; test sets are small</td></tr><tr><td>Multiplying, and focusing on the worst step, are both needed</td><td>The maze: 96% against 0%, over eight runs</td><td><b class="c-amber">Clear, but only in the maze.</b> Not tested separately on language tasks</td></tr><tr><td>Private thinking makes teachers more reachable</td><td>Molecules, grading and search</td><td><b class="c-green">Strong</b> for reducing leaks; <b class="c-amber">mixed up</b> with a second change on search</td></tr><tr><td>PRL needs fewer rollouts</td><td>Learning curves on three tasks</td><td><b class="c-amber">Rollouts are counted, not compute</b></td></tr><tr><td>One teacher reward works for every task</td><td>None: the score, its settings and the extra penalties change by task</td><td><b class="c-red">Not shown yet</b></td></tr><tr><td>Gating hard tokens helps the student</td><td>None reported</td><td><b class="c-red">Untested</b> on its own</td></tr></table>
   <p class="lead jump-lead anim d2"><b>The direction is convincing. Which ingredients matter most for language models is still open.</b></p>
   <aside class="notes">
     <h4>What to say</h4><ul><li>This table is my reading of the evidence, not the paper’s own summary.</li></ul>
@@ -1620,36 +1647,36 @@ html.show-parts .prl-walk { display: block; } html.show-parts .prl-idea { displa
   <h2 class="anim d1">What is <span class="c-red">not solved</span> yet</h2>
   <p class="prl-lead anim d1">Some of these limits follow from the method itself, some from how it was tested. The paper mentions a few; the others are my own reading or come from later work by other groups.</p>
   <div class="card-grid cols-3 anim d1 prl-open">
+    <div class="card tagged red"><span class="tag-label">The recipe</span><h3>One reward for every task</h3><p>The teacher&rsquo;s reward changes from task to task: which score, how strict, which extra penalties. On a new task you would have to search for the right mix.</p></div>
     <div class="card tagged red"><span class="tag-label">From the formula</span><h3>Long rollouts dilute the score</h3><p>G<sub>jump</sub> still contains an average, so the longer the solution, the less a single jump costs. Real solutions run to thousands of tokens.</p></div>
     <div class="card tagged red"><span class="tag-label">Not measured</span><h3>What the student forgets</h3><p>Imitation can overwrite old skills, and the paper does not test for it. In another group&rsquo;s study on a 1.7B model, swapping PRL&rsquo;s fine-tuning step for model merging did better on new <i>and</i> old tasks.</p></div>
     <div class="card tagged amber"><span class="tag-label">Assumption</span><h3>It needs an answer key</h3><p>Every task has privileged information and a checker. Open-ended tasks with neither are out of reach.</p></div>
     <div class="card tagged amber"><span class="tag-label">Measurement</span><h3>Leaks are counted by keyword</h3><p>The leak rate matches phrases such as &ldquo;the hint&rdquo;. A politely worded leak counts as zero.</p></div>
-    <div class="card tagged amber"><span class="tag-label">Cost</span><h3>Rollouts are not dollars</h3><p>Teacher training, private thinking and student scoring all cost compute. No total cost comparison is given.</p></div>
     <div class="card tagged blue"><span class="tag-label">Replication</span><h3>The maze, not the models</h3><p>An outside blog rebuilt the maze and got the same ranking of rewards. I found no independent run of the main language-model results.</p></div>
   </div>
+  <p class="lead jump-lead anim d2" style="margin-top:18px"><b>What I hope to see next, from these authors or others: one teacher reward that works on every task.</b></p>
   <aside class="notes">
-    <h4>What to say</h4><ul><li>Two of these are mine rather than the paper&rsquo;s: the dilution argument (which extends Appendix E) and the leak-metric concern.</li><li>The forgetting point uses arXiv 2610.05872, Off-Policy Merging Beats On-Policy Self-Distillation for Continual Learning.</li></ul>
+    <h4>What to say</h4><ul><li>Three of these are mine rather than the paper&rsquo;s: the single-reward point, the dilution argument (which extends Appendix E) and the leak-metric concern.</li><li>The forgetting point uses arXiv 2610.05872, Off-Policy Merging Beats On-Policy Self-Distillation for Continual Learning.</li></ul>
     <h4>Critical notes</h4><ul><li>The merging paper reports its PRL comparison in a figure, on Qwen3-1.7B with 628 unique problems, and borrows its OPSD numbers from a different setting. Treat it as a hint.</li><li>Outside work was found by web search in late December 2026 and is not exhaustive. No peer reviews of the paper turned up.</li><li>The authors&rsquo; own May 2026 blog post called these early experiments, with one model family. The December paper adds the reasoning models, Pedagogical Thinking and G_leak.</li></ul>
   </aside>
 </section>
 
 <section class="slide" data-section="outlook" id="slide-landscape">
   <div class="kicker blue anim">Where it sits</div>
-  <h2 class="anim d1">A shared question: <span class="c-blue">how should a model that knows the answer teach one that doesn&rsquo;t?</span></h2>
-  <p class="prl-lead anim d1">PRL is one of several recent methods for learning from an answer key. They differ in two choices: who writes the text that is learned from, and what stops that text from being out of the student&rsquo;s reach.</p>
-  <table class="mini-table prl-table anim d1">
-    <tr><th>Method</th><th>Who writes the rollout</th><th>Role of the answer key</th><th>What keeps it learnable</th></tr>
-    <tr><td><b>GRPO</b></td><td>student</td><td>grades the final result</td><td>always on-policy, but may never succeed</td></tr>
-    <tr><td><b>OPSD</b> (Jan 2026)</td><td>student</td><td>teacher sees it and grades each token</td><td>always on-policy, but only on paths the student takes</td></tr>
-    <tr><td><b>RLT</b> (Jun 2025)</td><td>teacher</td><td>teacher explains a given solution</td><td>rewarded if the explanation makes the solution likely for the student</td></tr>
-    <tr><td><b>&pi;-Distill</b> (Feb 2026)</td><td>teacher, sharing weights with the student</td><td>teacher conditions on it</td><td>penalty for drifting from the student</td></tr>
-    <tr><td><b>JOLT</b> (Oct 2026)</td><td>both</td><td>teacher sees it and is trained too</td><td>token-level penalty for drifting from the current student</td></tr>
-    <tr class="highlight"><td><b>PRL</b></td><td>teacher</td><td>teacher sees it, thinks privately</td><td><b>correct &times; reachable</b>, focused on the worst step</td></tr>
+  <h2 class="anim d1">The checks have precedents. <span class="c-blue">The combination looks new.</span></h2>
+  <p class="prl-lead anim d1">Any method that learns from an answer key has to ask two things of each rollout. Could the student have written this? And did the answer leak into it? Earlier work had answers to both, using the same raw material: the student&rsquo;s token probabilities.</p>
+  <table class="mini-table prl-table prl-roomy anim d1">
+    <tr><th>Method</th><th>Who writes</th><th>Could the student have written it?</th><th>Did the answer leak in?</th></tr>
+    <tr><td><b>RLT</b> <span class="dim">Jun 2025</span></td><td>teacher</td><td>Penalty for drifting from the student, mostly averaged over tokens</td><td>No separate score</td></tr>
+    <tr><td><b>OPSD, SDPO</b> <span class="dim">Jan 2026</span></td><td>student</td><td>Yes, always: the student did write it</td><td>Compare each token with and without the answer, but treat the difference as the <b>lesson</b></td></tr>
+    <tr><td><b>&pi;-Distill, JOLT</b> <span class="dim">Feb, Oct 2026</span></td><td>teacher; both</td><td>Penalty for drifting from the student</td><td>No separate score that I found</td></tr>
+    <tr><td><b>AntiSD, PI Bias Score</b> <span class="dim">May, Aug 2026</span></td><td>student</td><td>Yes, always</td><td>Use that same difference to show where self-distillation <b>leaks</b></td></tr>
+    <tr class="highlight"><td><b>PRL</b> <span class="dim">Dec 2026</span></td><td>teacher</td><td>G<sub>jump</sub>, dominated by the worst step</td><td>G<sub>leak</sub>, from the worst ten-token stretch</td></tr>
   </table>
-  <p class="lead jump-lead anim d2"><b>PRL&rsquo;s distinctive choices are multiplying instead of penalizing, scoring the worst step, and keeping the search private.</b></p>
+  <p class="lead jump-lead anim d2"><b>PRL&rsquo;s contribution is to turn these checks into a reward: judge the worst step, multiply by correctness, and let the teacher think in private.</b></p>
   <aside class="notes">
-    <h4>What to say</h4><ul><li>JOLT (Perplexity and NVIDIA) cites PRL as related work but does not compare against it; the PRL paper cites JOLT and does not compare either.</li><li>A separate paper (arXiv 2604.03128) also reports that OPSD leaks privileged information and becomes unstable in longer training, which supports the leak pitfall from an independent angle.</li></ul>
-    <h4>Critical notes</h4><ul><li>With both papers skipping the comparison, whether a product of spike-aware scores beats a simple divergence penalty at scale is open. The PRL paper does compare with &pi;-Distill, which uses such a penalty, on regression and molecules, and wins clearly there.</li><li>JOLT&rsquo;s plain version trails GRPO on two agentic benchmarks in its own paper; adding outcome rewards for the student (JOLT+) fixes that. Finishing with student RL may matter for PRL too, and is tried only on search.</li></ul>
+    <h4>What to say</h4><ul><li>The leak score is close to the signal that self-distillation learns from. Both compare a token&rsquo;s log-probability with and without the answer in view. OPSD and SDPO say: more likely with the answer, so do more of it. PRL says: more likely with the answer, so it came from the answer. AntiSD makes a similar argument about self-distillation, using pointwise mutual information.</li><li>RLT already had a term for the single worst token, but with a weight of 0.01 next to the average.</li><li>JOLT and PRL cite each other&rsquo;s area but do not compare. PRL does compare with &pi;-Distill, and with its own adaptation of RLT on molecules.</li></ul>
+    <h4>Critical notes</h4><ul><li>Asking another LLM to judge each rollout is the obvious alternative. It costs extra model calls; PRL needs one extra student pass for G<sub>jump</sub> and two for G<sub>leak</sub>. The paper does not compare the two on quality.</li><li>A paper posted on 21 December 2026 (Jupiter, arXiv 2612.35406) argues that token-level scores like these are not enough, and scores the thinking pattern instead. I have only seen its excerpt, so it is listed for follow-up, not summarized.</li><li>This table comes from a web search, not a systematic review. &ldquo;No separate score&rdquo; means that I found none.</li><li>JOLT&rsquo;s plain version trails GRPO on two agentic benchmarks in its own paper; adding outcome rewards for the student fixes that. Finishing with student RL may matter for PRL too, and is tried only on search.</li></ul>
   </aside>
 </section>
 
@@ -1700,8 +1727,8 @@ The correct final answer is <b>{answer}</b>.</pre>
   <div class="kicker anim">References</div>
   <h2 class="anim d1">Sources and further reading</h2>
   <div class="split equal anim d1">
-    <ul class="clean green prl-refs"><li><a href="https://oasys-lab.org/papers/pedagogical-rl.pdf" target="_blank" rel="noopener"><b>Pedagogical RL (the paper)</b></a><br><span>Chakraborty, Ziems, Huang, Jiang, Bedi, Khattab, 2026</span></li><li><a href="https://noahziems.com/pedagogical-rl" target="_blank" rel="noopener"><b>Authors&rsquo; May 2026 blog post</b></a><br><span>Earlier results and the first form of the spike-aware reward</span></li><li><a href="https://arxiv.org/abs/2601.18734" target="_blank" rel="noopener"><b>OPSD: Self-Distilled Reasoner</b></a><br><span>Zhao et al., 2026</span></li><li><a href="https://arxiv.org/abs/2602.04942" target="_blank" rel="noopener"><b>&pi;-Distill: Privileged Information Distillation</b></a><br><span>Penaloza et al., 2026</span></li><li><a href="https://arxiv.org/abs/2506.08388" target="_blank" rel="noopener"><b>RLT: RL Teachers of Test Time Scaling</b></a><br><span>Cetin, Zhao, Tang, 2025</span></li></ul>
-    <ul class="clean blue prl-refs"><li><a href="https://arxiv.org/abs/2610.10447" target="_blank" rel="noopener"><b>JOLT: A Good Self-Teacher Meets the Student Where They Are</b></a><br><span>Ardywibowo, Dalal, Jiao, 2026</span></li><li><a href="https://arxiv.org/abs/2610.05872" target="_blank" rel="noopener"><b>Off-Policy Merging Beats On-Policy Self-Distillation</b></a><br><span>Uses PRL on a 1.7B model and replaces its fine-tuning step</span></li><li><a href="https://arxiv.org/abs/2604.03128" target="_blank" rel="noopener"><b>Self-Distilled RLVR</b></a><br><span>Independent report of leakage and instability in OPSD</span></li><li><a href="https://www.hedwigai.com/blog/pedagogical-rl" target="_blank" rel="noopener"><b>Maze rebuild with code</b></a><br><span>hedwigai blog, not affiliated with the authors</span></li><li><a href="https://hoosha.page/blog/pedagogical-rl-models-teach-themselves/" target="_blank" rel="noopener"><b>Visual explainer</b></a><br><span>Hoosha blog, with interactive labs and caveats</span></li></ul>
+    <ul class="clean green prl-refs"><li><a href="https://oasys-lab.org/papers/pedagogical-rl.pdf" target="_blank" rel="noopener"><b>Pedagogical RL (the paper)</b></a><br><span>Chakraborty, Ziems, Huang, Jiang, Bedi, Khattab, 2026</span></li><li><a href="https://noahziems.com/pedagogical-rl" target="_blank" rel="noopener"><b>Authors&rsquo; May 2026 blog post</b></a><br><span>Earlier results and the first form of the spike-aware reward</span></li><li><a href="https://arxiv.org/abs/2601.18734" target="_blank" rel="noopener"><b>OPSD: Self-Distilled Reasoner</b></a><br><span>Zhao et al., 2026</span></li><li><a href="https://arxiv.org/abs/2601.20802" target="_blank" rel="noopener"><b>SDPO: RL via Self-Distillation</b></a><br><span>Token-level feedback from a self-teacher that sees errors or a correct rollout</span></li><li><a href="https://arxiv.org/abs/2602.04942" target="_blank" rel="noopener"><b>&pi;-Distill: Privileged Information Distillation</b></a><br><span>Penaloza et al., 2026</span></li><li><a href="https://arxiv.org/abs/2506.08388" target="_blank" rel="noopener"><b>RLT: RL Teachers of Test Time Scaling</b></a><br><span>Cetin, Zhao, Tang, 2025</span></li><li><a href="https://arxiv.org/abs/2605.11609" target="_blank" rel="noopener"><b>AntiSD: Anti-Self-Distillation</b></a><br><span>Shen et al., 2026. The same with/without-answer comparison, used against leaks</span></li><li><a href="https://arxiv.org/abs/2608.04794" target="_blank" rel="noopener"><b>Privileged, but Biased (PI Bias Score)</b></a><br><span>Harne et al., 2026. Why teachers that see the answer break self-distillation</span></li></ul>
+    <ul class="clean blue prl-refs"><li><a href="https://arxiv.org/abs/2610.10447" target="_blank" rel="noopener"><b>JOLT: A Good Self-Teacher Meets the Student Where They Are</b></a><br><span>Ardywibowo, Dalal, Jiao, 2026</span></li><li><a href="https://arxiv.org/abs/2610.05872" target="_blank" rel="noopener"><b>Off-Policy Merging Beats On-Policy Self-Distillation</b></a><br><span>Uses PRL on a 1.7B model and replaces its fine-tuning step</span></li><li><a href="https://arxiv.org/abs/2604.03128" target="_blank" rel="noopener"><b>Self-Distilled RLVR</b></a><br><span>Independent report of leakage and instability in OPSD</span></li><li><a href="https://arxiv.org/abs/2607.14552" target="_blank" rel="noopener"><b>Answer-conditioned chains degrade distillation</b></a><br><span>Independent evidence for pitfall 4</span></li><li><a href="https://arxiv.org/abs/2602.17616" target="_blank" rel="noopener"><b>Stable Asynchrony</b></a><br><span>Why off-policy RL gradients are noisy for language models</span></li><li><a href="https://arxiv.org/abs/2612.35406" target="_blank" rel="noopener"><b>Jupiter: Judging the Thinking Pattern</b></a><br><span>December 2026. Questions token-level scores; not yet covered here</span></li><li><a href="https://www.hedwigai.com/blog/pedagogical-rl" target="_blank" rel="noopener"><b>Maze rebuild with code</b></a><br><span>hedwigai blog, not affiliated with the authors</span></li><li><a href="https://hoosha.page/blog/pedagogical-rl-models-teach-themselves/" target="_blank" rel="noopener"><b>Visual explainer</b></a><br><span>Hoosha blog, with interactive labs and caveats</span></li></ul>
   </div>
   <p class="fine-print amber anim d2"><span class="fp-tag">About this deck</span>Token probabilities in the walkthroughs are made up. Numbers credited to the paper come from its text, tables or figures. Points marked as my own arithmetic are not in the paper.</p>
   <aside class="notes"><h4>Note</h4><p>All figures here are redrawn. The paper&rsquo;s own figures belong to its authors.</p></aside>
@@ -1796,7 +1823,7 @@ function setMode(m, fromBroadcast) {
   updateModeButton();
   if (typeof slides !== 'undefined' && typeof current !== 'undefined') setReveal(current, false);
   if (typeof channel !== 'undefined' && channel && !fromBroadcast) {
-    channel.postMessage({ type: 'mode', mode: currentMode });
+    channel.postMessage({ p: isPresenter, type: 'mode', mode: currentMode });
   }
 }
 function toggleMode() { setMode(currentMode === 'talk' ? 'full' : 'talk'); }
@@ -2078,7 +2105,7 @@ function goTo(n) {
 
   updateChrome();
   if (history.replaceState) history.replaceState(null, '', '#' + (current + 1));
-  if (channel && !suppressBroadcast) channel.postMessage({ type: 'goto', slide: current });
+  if (channel && !suppressBroadcast) channel.postMessage({ p: isPresenter, type: 'goto', slide: current });
   renderPresenter();
 }
 
@@ -2331,12 +2358,7 @@ document.getElementById('presenter-btn').addEventListener('click', e => {
   openPresenter();
 });
 
-function getSlideTitle(slide) {
-  if (!slide) return UI[LANG].end;
-  const h = slide.querySelector('h2, h1, h3');
-  if (h) return h.textContent.trim().replace(/\s+/g, ' ');
-  return slide.dataset.section || 'Slide';
-}
+function getSlideTitle(slide) { return slideTitle(slide); }   // the headline without its part marker
 
 function renderPresenter() {
   if (!isPresenter) return;
@@ -2358,7 +2380,7 @@ function renderPresenter() {
 
 if (channel) {
   channel.onmessage = e => {
-    if (!e.data) return;
+    if (!e.data || e.data.p === isPresenter) return;   // only deck <-> presenter: two open tabs of the deck stay independent
     if (e.data.type === 'goto' && e.data.slide !== current) {
       suppressBroadcast = true;
       goTo(e.data.slide);
@@ -2368,7 +2390,7 @@ if (channel) {
     } else if (e.data.type === 'mode' && e.data.mode !== currentMode) {
       setMode(e.data.mode, true);
     } else if (e.data.type === 'request-state' && !isPresenter) {
-      channel.postMessage({ type: 'goto', slide: current });
+      channel.postMessage({ p: isPresenter, type: 'goto', slide: current });
     }
   };
 }
@@ -2468,7 +2490,7 @@ function setLang(l, fromBroadcast) {
   });
   updateChrome();
   renderPresenter();
-  if (channel && !fromBroadcast) channel.postMessage({ type: 'lang', lang: LANG });
+  if (channel && !fromBroadcast) channel.postMessage({ p: isPresenter, type: 'lang', lang: LANG });
 }
 function toggleLang() { if (!Object.keys(PL).length) return; setLang(LANG === 'pl' ? 'en' : 'pl'); }
 document.getElementById('lang-toggle').addEventListener('click', e => { e.stopPropagation(); toggleLang(); });
@@ -2490,7 +2512,7 @@ if (isPresenter) {
   document.documentElement.classList.add('presenter-mode');
   document.title = UI[LANG].presenterTitle;
   renderPresenter();
-  if (channel) channel.postMessage({ type: 'request-state' });
+  if (channel) channel.postMessage({ p: isPresenter, type: 'request-state' });
   updateClocks();
   setInterval(updateClocks, 1000);
 }
