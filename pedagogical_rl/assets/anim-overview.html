@@ -11,13 +11,17 @@
     deck -> iframe  {type:'anim-cmd', action:'goto', index:k}   play step k from its start, then hold its last frame
                     {type:'anim-cmd', action:'toggle-play'}     pause / resume (standalone use)
                     {type:'anim-cmd', action:'query'}           reply with the current state
-    iframe -> deck  {type:'anim-state', id, index:k, total:N}   sent whenever the visible step changes
+                    {type:'anim-cmd', action:'stills'}          reply with finished pictures for the deck's All view and printing
+    iframe -> deck  {type:'anim-stills', id, total:N, stills:[{svg, caps:[{n, label, caption}]}]}
+                    {type:'anim-state', id, index:k, total:N}   sent whenever the visible step changes
                     {type:'anim-key', id, key, shiftKey}        forwarded keystrokes (the iframe steals focus on click)
   The deck iframe must carry data-anim-total="N" data-anim-id="<id>" and src=".../anim-template.html?pause&id=<id>".
   ?pause  = deck-controlled (frozen at step 0 until told to go). Without it the animation loops on its own.
 
   HOW TO ADAPT: edit only STEPS and build(). Each step's draw(S, u) is a PURE function of progress u in [0,1];
   the engine renders steps before the current one at u=1 and later ones at u=0, so stepping backwards just works.
+  All view / print: a step gets its own still when the next step would move or wipe 20% or more of its text; other steps
+  share the next still. Wrong choice for a step? Add `still: true` or `still: false` to it in STEPS.
   Keep the stage white (the deck frames it in white in both themes), the accent colors below, and <= ~7 steps.
 -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -58,6 +62,7 @@ html.embedded:hover .controls { opacity: 1; }
 
 .cap p { margin: 0; }
 html.embedded figure { padding: 4px 6px 2px; }
+@media print { html.embedded body { zoom: .68; } .controls { display: none !important; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 .cap { margin-top: 6px; font-size: 19px; line-height: 1.38; color: var(--text, #222220); min-height: 4.2em; }
 .cap code { font-size: .85em; } .cap sub { font-size: .72em; }
 html.embedded .pill { font-size: 12.5px; padding: 4px 9px 4px 4px; } html.embedded .bar { gap: 5px; margin-top: 4px; }
@@ -139,8 +144,8 @@ html.embedded .controls .hint { display: none; } html.embedded .controls .speed 
     return {};
   }
 
-  var TEXT = [["The problem", "<p>On a hard problem the model, our <b>student</b>, almost never succeeds. At a success rate of 1 in 500, a group of eight rollouts contains no success 98% of the time, so on-policy RL gets no signal.</p>"], ["A teacher", "<p>So make a copy of the same model and show it the answer. This <b>teacher</b> finds correct solutions easily. Perhaps the student can learn from those instead.</p>"], ["Two ways to cheat", "<p>Left alone, the teacher cheats. It <b>jumps</b> to the answer without the steps in between, or it <b>leaks</b>, using facts that only the answer key contains. A student cannot learn much from either.</p>"], ["Reward teaching", "<p>So train the teacher to teach. It is rewarded only when a solution is correct <b>and</b> the student could have followed it. The student is then fine-tuned on those solutions.</p>"]], DUR = [], OFF = 0, U0 = 0;   // this part shows steps OFF.. of the drawing
-  STEPS = TEXT.map(function (a, i) { return {label: a[0], caption: a[1], dur: DUR[i] || (STEPS[i + OFF] ? STEPS[i + OFF].dur : 2.4), draw: function (S, u) {
+  var TEXT = [["The problem", "<p>On a hard problem the model, our <b>student</b>, almost never succeeds. At a success rate of 1 in 500, a group of eight rollouts contains no success 98% of the time, so on-policy RL gets no signal.</p>"], ["A teacher", "<p>So make a copy of the same model and show it the answer. This <b>teacher</b> finds correct solutions easily. Perhaps the student can learn from those instead.</p>"], ["Two ways to cheat", "<p>Left alone, the teacher cheats. It <b>jumps</b> to the answer without the steps in between, or it <b>leaks</b>, using facts that only the answer key contains. A student cannot learn much from either.</p>"], ["Reward teaching", "<p>So train the teacher to teach. It is rewarded only when a solution is correct <b>and</b> the student could have followed it. The student is then fine-tuned on those solutions.</p>"]], DUR = [], OFF = 0, U0 = 0, KEEP = [];   // this part shows steps OFF.. of the drawing
+  STEPS = TEXT.map(function (a, i) { return {label: a[0], caption: a[1], still: KEEP.indexOf(i) >= 0 ? true : undefined, dur: DUR[i] || (STEPS[i + OFF] ? STEPS[i + OFF].dur : 2.4), draw: function (S, u) {
     var j; if (i === 0) { for (j = 0; j < OFF; j++) drawStep(j, 1); u = U0 + (1 - U0) * u; }
     drawStep(i + OFF, u); if (i === TEXT.length - 1) for (j = i + OFF + 1; j < 10; j++) drawStep(j, 0); }}; });
 
@@ -197,6 +202,26 @@ html.embedded .controls .hint { display: none; } html.embedded .controls .speed 
   }
   function run() { if (!raf) { last = null; raf = requestAnimationFrame(tick); } }
   function goto(i) { var nk = Math.max(0, Math.min(N - 1, i | 0)); u = nk < k ? 1 : 0; k = nk; hold = 0; render(); run(); }   // going back shows the finished step
+  // Finished picture of every step, for the deck's All view. Steps that only add to the picture share one still.
+  function sendStills() {
+    var keys = [], pics = [], out = [], caps = [];
+    STEPS.forEach(function (_, i) {
+      STEPS.forEach(function (s, j) { s.draw(S, j <= i ? 1 : 0); });
+      var c = svg.cloneNode(true); c.removeAttribute('id');
+      Array.prototype.slice.call(c.querySelectorAll('[opacity]')).forEach(function (e) { if (Number(e.getAttribute('opacity')) <= .01 && e.parentNode) e.parentNode.removeChild(e); });
+      keys.push(Array.prototype.map.call(c.querySelectorAll('text'), function (e) { var q = e.textContent + '|' + e.getAttribute('x') + '|' + e.getAttribute('y'), x = e; while (x && x !== c) { q += '|' + (x.getAttribute('transform') || ''); x = x.parentNode; } return q; }));
+      pics.push(c.outerHTML.replace(/ id="([^"]+)"/g, ' id="' + ANIM_ID + '-' + i + '-$1"').replace(/url\(#/g, 'url(#' + ANIM_ID + '-' + i + '-').replace(/href="#/g, 'href="#' + ANIM_ID + '-' + i + '-'));
+    });
+    STEPS.forEach(function (s, i) {
+      caps.push({n: i + 1, label: s.label, caption: s.caption});
+      var keep = i === N - 1;
+      if (!keep && s.still !== undefined) keep = s.still;
+      else if (!keep) { var next = {}; keys[i + 1].forEach(function (q) { next[q] = 1; }); keep = keys[i].filter(function (q) { return !next[q]; }).length >= .2 * Math.max(1, keys[i].length); }
+      if (keep) { out.push({svg: pics[i], caps: caps}); caps = []; }
+    });
+    render();
+    parent.postMessage({type: 'anim-stills', id: ANIM_ID, total: N, stills: out}, '*');
+  }
   function toggle() { paused = !paused; stopBtn.textContent = paused ? '▶ Play' : '■ Stop'; if (!paused) run(); }
 
   addEventListener('message', function (e) {
@@ -205,6 +230,7 @@ html.embedded .controls .hint { display: none; } html.embedded .controls .speed 
     else if (d.action === 'toggle-play') toggle();
     else if (d.action === 'replay') goto(k);
     else if (d.action === 'end') { k = N - 1; u = 1; hold = 0; raf = null; last = null; render(); }   // finished frame, no playback (deck 'show all parts')
+    else if (d.action === 'stills') sendStills();
     else if (d.action === 'query') { notified = -1; render(); }
   });
   addEventListener('keydown', function (e) {                       // forward navigation keys to the deck
