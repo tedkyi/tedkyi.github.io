@@ -1,12 +1,152 @@
 <!DOCTYPE html>
-<html>
-  <head>
-    <meta charset="utf-8">
-    <title>Redirecting...</title>
-    <meta http-equiv="refresh" content="0; url=https://tedkyi.github.io/llm-inference/">
-    <link rel="canonical" href="https://tedkyi.github.io/llm-inference/">
-  </head>
-  <body>
-    <p>If you are not redirected automatically, follow this <a href="https://tedkyi.github.io/llm-inference/">link to the LLM Inference book</a>.</p>
-  </body>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ted Kyi: illustrated explanations of language models</title>
+<meta name="description" content="A free illustrated book on LLM inference, and animated explainers of machine learning papers, by Ted Kyi.">
+<link rel="canonical" href="https://tedkyi.github.io/">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://tedkyi.github.io/">
+<meta property="og:title" content="Ted Kyi: illustrated explanations of language models">
+<meta property="og:description" content="A free illustrated book on LLM inference, and animated explainers of machine learning papers.">
+<meta property="og:image" content="https://tedkyi.github.io/home_assets/share.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='6' width='28' height='20' rx='5' fill='%23DBEAFE' stroke='%233B82F6' stroke-width='3'/%3E%3C/svg%3E">
+<style>
+  @font-face { font-family: Lato; font-weight: 400; font-display: swap; src: url(home_assets/lato-400.woff2) format("woff2"); }
+  @font-face { font-family: Lato; font-weight: 700; font-display: swap; src: url(home_assets/lato-700.woff2) format("woff2"); }
+  @font-face { font-family: Lato; font-weight: 900; font-display: swap; src: url(home_assets/lato-900.woff2) format("woff2"); }
+  /* Colors are the ones used in the book's figures: red = input token, blue = generated token. */
+  :root {
+    --ink: #1F2937; --soft: #4B5563; --line: #D5DAE1;
+    --in: #FECACA; --in-edge: #EF4444; --out: #DBEAFE; --out-edge: #3B82F6; --link: #1E40AF;
+    color-scheme: light;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: var(--ink); font: 400 17px/1.5 Lato, "Segoe UI", Helvetica, Arial, sans-serif; }
+  .wrap { max-width: 1044px; margin: 0 auto; padding: 0 32px; }
+  a { color: var(--link); text-underline-offset: 3px; }
+  a:focus-visible { outline: 3px solid var(--out-edge); outline-offset: 4px; border-radius: 3px; }
+
+  .top { display: flex; justify-content: space-between; align-items: baseline; padding-top: 20px; }
+  .top b { font-size: 20px; font-weight: 900; }
+
+  /* The headline is a prompt and its completion, drawn as tokens. */
+  .hero { padding: 36px 0 40px; }
+  h1 { margin: 0; font-size: clamp(30px, 4.9vw, 50px); font-weight: 700; line-height: 1.1; letter-spacing: -.015em; }
+  h1 .line { display: flex; flex-wrap: wrap; gap: .14em; }
+  h1 .line + .line { margin-top: .14em; }
+  .tok { padding: .16em .28em .2em; border: 2px solid var(--in-edge); background: var(--in); border-radius: .16em; }
+  .out .tok { border-color: var(--out-edge); background: var(--out); }
+  .key { display: flex; flex-wrap: wrap; gap: 6px 26px; margin: 14px 0 0; font-size: 15px; color: var(--soft); }
+  .key i { display: inline-block; width: 16px; height: 16px; margin-right: 8px; border: 2px solid var(--in-edge); background: var(--in); border-radius: 4px; vertical-align: -2px; }
+  .key .g i { border-color: var(--out-edge); background: var(--out); }
+  .about { max-width: 720px; margin: 22px 0 0; font-size: 19px; line-height: 1.5; }
+  @media (prefers-reduced-motion: no-preference) {
+    .out .tok { animation: decode .01s linear both; animation-delay: calc(.7s + var(--i) * .32s); }
+    @keyframes decode { from { visibility: hidden; } to { visibility: visible; } }
+  }
+
+  .post { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); gap: 48px; align-items: center; padding: 44px 0; border-top: 1px solid var(--line); }
+  .pics { display: grid; gap: 22px; align-items: center; color: inherit; }
+  .pics img { display: block; width: 100%; height: auto; }
+  .pics.book { grid-template-columns: 51fr 49fr; }
+  .pics.book .cover { grid-row: span 2; border-radius: 3px; }
+  .pics .part { width: 78%; }
+  .post h2 { margin: 0 0 10px; font-size: 30px; font-weight: 900; line-height: 1.15; letter-spacing: -.01em; text-wrap: balance; }
+  .post h2 a { color: inherit; text-decoration: none; }
+  .post h2 a:hover { text-decoration: underline; text-decoration-thickness: 3px; }
+  .post p { margin: 0 0 12px; text-wrap: pretty; }
+  .post .kind { color: var(--soft); font-size: 16px; }
+  .post .go { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 18px 0 0; font-weight: 700; }
+
+  footer { border-top: 1px solid var(--line); padding: 28px 0 56px; color: var(--soft); font-size: 16px; }
+
+  @media (max-width: 860px) {
+    .wrap { padding: 0 20px; }
+    .hero { padding: 32px 0 40px; }
+    .post { grid-template-columns: minmax(0, 1fr); gap: 24px; padding: 40px 0; }
+    .post h2 { font-size: 28px; }
+    .pics { gap: 18px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top"><b>Ted Kyi</b><a href="https://github.com/tedkyi">GitHub</a></header>
+
+  <main>
+    <section class="hero">
+      <h1 aria-label="How do language models work? Let me draw it.">
+        <span class="line" aria-hidden="true"><span class="tok">How</span><span class="tok">do</span><span class="tok">language</span><span class="tok">models</span><span class="tok">work</span><span class="tok">?</span></span>
+        <span class="line out" aria-hidden="true"><span class="tok" style="--i:0">Let</span><span class="tok" style="--i:1">me</span><span class="tok" style="--i:2">draw</span><span class="tok" style="--i:3">it</span><span class="tok" style="--i:4">.</span></span>
+      </h1>
+      <p class="key" aria-hidden="true"><span><i></i>Input token</span><span class="g"><i></i>Generated token</span></p>
+      <p class="about">I make illustrated explanations of large language models and the research behind them: a free book, and slide decks with animations you can step through.</p>
+    </section>
+
+    <!-- POSTS. Each <article> is one post. To add one, copy an article, or remove the comment marks around a waiting one below. -->
+
+    <article class="post">
+      <a class="pics book" href="https://tedkyi.github.io/llm-inference/" tabindex="-1" aria-hidden="true">
+        <img class="cover" src="home_assets/book-cover.webp" width="720" height="964" alt="">
+        <img src="home_assets/book-batching.webp" width="1200" height="664" alt="">
+        <img src="home_assets/book-data-flow.webp" width="1200" height="949" alt="">
+      </a>
+      <div>
+        <h2><a href="https://tedkyi.github.io/llm-inference/">LLM Inference Illustrated</a></h2>
+        <p class="kind">Book, 2026</p>
+        <p>What happens between a prompt and its answer, and the techniques that make it fast, efficient and scalable: KV caching, batching, quantization, speculative decoding, and serving across many GPUs.</p>
+        <p>For ML engineers who already know the transformer and want good intuition for how it runs.</p>
+        <p class="go"><a href="https://tedkyi.github.io/llm-inference/">Read the book</a><a href="https://tedkyi.github.io/llm-inference/LLM-Inference-Illustrated.pdf">Download the PDF</a></p>
+      </div>
+    </article>
+
+    <!-- WAITING: remove this line and the matching "END WAITING" line once next_latent_prediction is pushed.
+    <article class="post">
+      <a class="pics" href="next_latent_prediction/" tabindex="-1" aria-hidden="true">
+        <img class="part" src="home_assets/next-latent-prediction.webp" width="1100" height="936" alt="">
+      </a>
+      <div>
+        <h2><a href="next_latent_prediction/">Next-Latent Prediction</a></h2>
+        <p class="kind">Paper explainer</p>
+        <p>Language models are trained to predict the next token. This paper from Microsoft Research also asks them to predict their own next hidden state, which pushes them toward compact models of the world.</p>
+        <p class="go"><a href="next_latent_prediction/">Open the slides</a><a href="https://arxiv.org/abs/2511.05963">Read the paper</a></p>
+      </div>
+    </article>
+    END WAITING -->
+
+    <article class="post">
+      <a class="pics" href="pedagogical_rl/" tabindex="-1" aria-hidden="true">
+        <img src="home_assets/pedagogical-rl-tokens.webp" width="1100" height="313" alt="">
+        <img src="home_assets/pedagogical-rl-maze.webp" width="1200" height="395" alt="">
+      </a>
+      <div>
+        <h2><a href="pedagogical_rl/">Pedagogical RL: teaching models to teach themselves</a></h2>
+        <p class="kind">Paper explainer, December 2026</p>
+        <p>Some problems are so hard that a model never gets them right, and so never learns from trying. This paper lets a copy of the model see the answer, then trains it to write solutions the original could have written itself.</p>
+        <p>The slides show how such a teacher cheats, token by token, and how the reward catches it.</p>
+        <p class="go"><a href="pedagogical_rl/">Open the slides</a><a href="https://oasys-lab.org/papers/pedagogical-rl.pdf">Read the paper</a></p>
+      </div>
+    </article>
+
+    <!-- WAITING: remove this line and the matching "END WAITING" line once llm_routing is pushed.
+    <article class="post">
+      <a class="pics" href="llm_routing/" tabindex="-1" aria-hidden="true">
+        <img src="home_assets/llm-routing.webp" width="1200" height="309" alt="">
+      </a>
+      <div>
+        <h2><a href="llm_routing/">LLM Routing</a></h2>
+        <p class="kind">Talk, September 2026</p>
+        <p>Not every prompt needs the largest model. This talk covers how routers choose between models of different cost and ability, from FrugalGPT to LLMRouter, and how far they still are from the best possible choice.</p>
+        <p class="go"><a href="llm_routing/">Open the slides</a></p>
+      </div>
+    </article>
+    END WAITING -->
+  </main>
+
+  <footer>Found a mistake? <a href="https://github.com/tedkyi/tedkyi.github.io/issues">Open an issue on GitHub</a>.</footer>
+</div>
+</body>
 </html>
