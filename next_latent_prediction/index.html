@@ -1,0 +1,2412 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Next-Latent Prediction Transformers Learn Compact World Models — ML Paper Review</title>
+<meta name="deck-name" content="NextLat">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Optional: per-slide QR codes (also set SLIDE_LINK in the script below) -->
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<!-- Optional: KaTeX for real typeset math (then call katex.render(tex, el, {displayMode:true}) on .math-box children)
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script> -->
+<script>
+  (function(){
+    var params = new URLSearchParams(window.location.search);
+    var t = params.get('theme') || localStorage.getItem('prh-theme') || 'light';
+    document.documentElement.setAttribute('data-theme', t);
+    var lg = params.get('lang') || localStorage.getItem('prh-lang') || 'en';
+    document.documentElement.setAttribute('lang', lg === 'pl' ? 'pl' : 'en');
+    var md = params.get('mode') || localStorage.getItem('prh-mode') || 'full';
+    document.documentElement.setAttribute('data-mode', md === 'talk' ? 'talk' : 'full');
+    // Uniform deck zoom: slides are designed on a 1440x810 canvas and scaled up on bigger screens.
+    function deckZoom() {
+      var W = window.innerWidth, H = window.innerHeight;
+      var z = Math.max(0.75, Math.min(2, Math.min(W / 1440, H / 810)));
+      var r = document.documentElement.style;
+      r.setProperty('--z', z.toFixed(4));
+      r.setProperty('--vh', (H / 100 / z).toFixed(3) + 'px');
+      r.setProperty('--vw', (W / 100 / z).toFixed(3) + 'px');
+    }
+    deckZoom();
+    window.addEventListener('resize', deckZoom);
+  })();
+</script>
+<!-- Optional second language (the original deck shipped Polish): add <script src="assets/i18n-pl.js"></script> defining
+     window.PL_DECK = { key: "translated innerHTML" }, then put data-i18n="key" on the matching elements. -->
+<style>
+/* =====================================================================
+   DESIGN SYSTEM — Warm Paper Light (mknn-alignment-v2) + Slate Dark
+   Typography: Inter (headings/body) + JetBrains Mono (chrome/math/tags)
+===================================================================== */
+:root {
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+[data-theme="light"] {
+  --bg:            #FAFAF7;
+  --bg-deep:       #F0F0EA;
+  --bg-card:       #F2F2EE;
+  --bg-card-alt:   #E9E9E2;
+  --frame:         #FFFFFF;
+  --text:          #222220;
+  --text-dim:      #4D4D48;
+  --text-muted:    #66665F;
+  --amber:         #A85B22;
+  --amber-soft:    rgba(200, 120, 58, 0.11);
+  --blue:          #3B6896;
+  --blue-soft:     rgba(74, 120, 168, 0.11);
+  --green:         #1F7F3A;
+  --green-soft:    rgba(46, 154, 77, 0.11);
+  --green-glow:    rgba(46, 154, 77, 0.06);
+  --red:           #BF3B3B;
+  --red-soft:      rgba(212, 80, 80, 0.10);
+  --purple:        #6B50B8;
+  --purple-soft:   rgba(107, 80, 184, 0.10);
+  --border:        #DEDED8;
+  --border-bright: #C5C5BC;
+  --grid:          #E6E6DF;
+  --rule:          #D6D6CE;
+  --katex-color:   #222220;
+  --shadow-card:   0 2px 6px rgba(0,0,0,0.035), 0 10px 26px rgba(0,0,0,0.04);
+}
+
+[data-theme="dark"] {
+  --bg:            #0C0F14;
+  --bg-deep:       #080A0E;
+  --bg-card:       #141922;
+  --bg-card-alt:   #1B222E;
+  --frame:         #FFFFFF;
+  --text:          #E8ECF2;
+  --text-dim:      #9EA7B6;
+  --text-muted:    #677080;
+  --amber:         #F09A48;
+  --amber-soft:    rgba(240, 154, 72, 0.13);
+  --blue:          #5EA3EC;
+  --blue-soft:     rgba(94, 163, 236, 0.13);
+  --green:         #3CD070;
+  --green-soft:    rgba(60, 208, 112, 0.13);
+  --green-glow:    rgba(60, 208, 112, 0.07);
+  --red:           #F26D6D;
+  --red-soft:      rgba(242, 109, 109, 0.12);
+  --purple:        #A78BFA;
+  --purple-soft:   rgba(167, 139, 250, 0.12);
+  --border:        #242C38;
+  --border-bright: #354052;
+  --grid:          #171D26;
+  --rule:          #202834;
+  --katex-color:   #E8ECF2;
+  --shadow-card:   0 4px 18px rgba(0,0,0,0.28);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  transition: background 0.28s ease, color 0.28s ease;
+}
+
+.katex { color: var(--katex-color); font-size: 1.06em; }
+
+/* =====================================================================
+   SLIDE ENGINE & TOP CHROME
+===================================================================== */
+:root { --z: 1; --vh: 1vh; --vw: 1vw; }
+.deck {
+  width: 100vw; height: 100vh;
+  position: relative;
+}
+@supports (height: 100dvh) {
+  .deck { height: 100dvh; }
+}
+
+.slide {
+  position: absolute; inset: 0;
+  padding: 42px calc(var(--vw) * 5.6) 28px;
+  zoom: var(--z);
+  background: var(--bg);
+  background-image: radial-gradient(circle at 1px 1px, var(--grid) 1px, transparent 0);
+  background-size: 28px 28px;
+  display: flex; flex-direction: column; justify-content: center;
+  opacity: 0;
+  visibility: hidden;   /* the browser must not keep every slide painted: on phones that alone can crash the page */
+  pointer-events: none;
+  transform: translateX(26px);
+  transition: opacity 0.32s ease, transform 0.32s ease, visibility 0s linear 0.32s, background-color 0.28s ease;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.slide.active {
+  opacity: 1;
+  visibility: visible; transition-delay: 0s;
+  pointer-events: auto;
+  transform: translateX(0);
+}
+.slide.exiting {
+  opacity: 0;
+  transform: translateX(-26px);
+}
+
+/* Subtle architectural corner ticks */
+.slide::before, .slide::after {
+  content: '';
+  position: fixed;
+  width: 12px; height: 12px;
+  pointer-events: none;
+  z-index: 40;
+}
+.slide.active::before {
+  top: 44px; left: 16px;
+  border-top: 1.5px solid var(--border-bright);
+  border-left: 1.5px solid var(--border-bright);
+}
+.slide.active::after {
+  bottom: 14px; right: 16px;
+  border-bottom: 1.5px solid var(--border-bright);
+  border-right: 1.5px solid var(--border-bright);
+}
+
+#topbar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 36px;
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 22px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-muted);
+  z-index: 100;
+}
+#topbar .brand {
+  display: flex; align-items: center; gap: 10px;
+  font-weight: 600; color: var(--text-dim);
+}
+#topbar .dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--green);
+  display: inline-block;
+}
+#topbar .sep { color: var(--border-bright); margin: 0 4px; }
+#topbar .section-marker .num {
+  color: var(--amber); font-weight: 700; margin-right: 4px;
+}
+#topbar .right-tools {
+  display: flex; align-items: center; gap: 14px;
+}
+#topbar .counter {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+#topbar .counter .cur { color: var(--text); font-weight: 700; }
+
+#blog-link { text-decoration: none; display: inline-block; }
+#blog-link, #theme-toggle, #presenter-btn, #glossary-btn, #lang-toggle, #mode-toggle, #parts-toggle, #print-btn {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 3px 8px;
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s;
+}
+#blog-link:hover, #theme-toggle:hover, #presenter-btn:hover, #glossary-btn:hover, #lang-toggle:hover, #mode-toggle:hover {
+  border-color: var(--amber);
+  color: var(--text);
+}
+[data-mode="talk"] #mode-toggle {
+  border-color: var(--green);
+  color: var(--green);
+}
+[data-mode="full"] .talk-only { display: none !important; }
+[data-mode="talk"] .full-only { display: none !important; }
+
+#progress {
+  position: fixed;
+  top: 35px; left: 0;
+  height: 2.5px;
+  background: linear-gradient(90deg, var(--amber), var(--blue) 52%, var(--green));
+  z-index: 101;
+  transition: width 0.3s ease;
+}
+
+#nav-hint {
+  position: fixed;
+  bottom: 11px; right: 34px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+  z-index: 90;
+  opacity: 0.72;
+  pointer-events: none;
+}
+#nav-hint kbd {
+  font-family: var(--font-mono);
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-card);
+  font-size: 10px;
+}
+
+/* =====================================================================
+   TYPOGRAPHY & SEMANTIC ACCENTS
+===================================================================== */
+.kicker {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--amber);
+  margin-bottom: 8px;
+  display: flex; align-items: center; gap: 8px;
+}
+.kicker::before {
+  content: '//';
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.kicker.blue { color: var(--blue); }
+.kicker.green { color: var(--green); }
+.kicker.red { color: var(--red); }
+
+h1 {
+  font-size: clamp(34px, 4.7vw, 68px);
+  font-weight: 800;
+  line-height: 1.06;
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+h2 {
+  font-size: clamp(23px, 2.55vw, 39px);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.022em;
+  color: var(--text);
+  margin-bottom: 16px;
+}
+h3 {
+  font-size: clamp(15px, 1.3vw, 19px);
+  font-weight: 700;
+  line-height: 1.28;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+.lead {
+  font-size: clamp(15px, 1.35vw, 20px);
+  line-height: 1.5;
+  color: var(--text-dim);
+  max-width: 880px;
+  margin-bottom: 18px;
+}
+p, li {
+  font-size: clamp(13.5px, 1.16vw, 17px);
+  line-height: 1.52;
+  color: var(--text-dim);
+}
+strong, b { color: var(--text); font-weight: 700; }
+.c-amber  { color: var(--amber) !important; }
+.c-blue   { color: var(--blue) !important; }
+.c-green  { color: var(--green) !important; }
+.c-red    { color: var(--red) !important; }
+.c-purple { color: var(--purple) !important; }
+.mono     { font-family: var(--font-mono); font-size: 0.91em; }
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: var(--bg-card-alt);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 1px 6px;
+  color: var(--text);
+}
+
+ul.clean {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+ul.clean li {
+  position: relative;
+  padding-left: 18px;
+}
+ul.clean li::before {
+  content: '›';
+  position: absolute;
+  left: 0; top: -1px;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--amber);
+}
+ul.clean.blue li::before  { color: var(--blue); }
+ul.clean.green li::before { color: var(--green); }
+
+/* =====================================================================
+   LAYOUT PRIMITIVES — Grids, Splits, Cards, Figure Frames, Callouts
+===================================================================== */
+.split {
+  display: grid;
+  gap: 26px;
+  align-items: center;
+  width: 100%;
+}
+.split.equal      { grid-template-columns: 1fr 1fr; }
+.split.left-wide  { grid-template-columns: 1.18fr 1fr; }
+.split.right-wide { grid-template-columns: 1fr 1.18fr; }
+.split.image-left {
+  grid-template-columns: 1.14fr 1fr;
+  align-items: center;
+}
+
+.card-grid {
+  display: grid;
+  gap: 16px;
+  width: 100%;
+}
+.card-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+.card-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+.card-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
+
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px 18px;
+  position: relative;
+  box-shadow: var(--shadow-card);
+}
+.card.white {
+  background: var(--frame);
+  color: #222220;
+}
+.card.tagged {
+  border-top: 3px solid var(--amber);
+}
+.card.tagged.blue   { border-top-color: var(--blue); }
+.card.tagged.green  { border-top-color: var(--green); }
+.card.tagged.red    { border-top-color: var(--red); }
+.card.tagged.purple { border-top-color: var(--purple); }
+
+.card .tag-label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--amber);
+  margin-bottom: 6px;
+  display: block;
+}
+.card.blue .tag-label   { color: var(--blue); }
+.card.green .tag-label  { color: var(--green); }
+.card.red .tag-label    { color: var(--red); }
+.card.purple .tag-label { color: var(--purple); }
+.big-tags .card .tag-label { font-size: 13.5px; margin-bottom: 8px; }
+.card-grid.cols-5 { grid-template-columns: repeat(5, 1fr); }
+.disc-label { font-family: var(--font-mono); font-size: 20px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px; }
+.card.candidate { background: transparent; border-style: dashed; box-shadow: none; opacity: .75; }
+
+.fig-frame {
+  position: relative;
+  background: #FFFFFF;
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.fig-src {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  z-index: 3;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #3f3f3a;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid #d4d4cc;
+  border-radius: 999px;
+  padding: 3px 9px;
+  text-decoration: none;
+  backdrop-filter: blur(4px);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  transition: border-color 0.15s, color 0.15s;
+}
+.fig-src:hover { color: #111; border-color: #888; }
+.fig-src.dark {
+  color: #e4e4e7;
+  background: rgba(24, 24, 27, 0.86);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.fig-src.dark:hover { color: #fff; border-color: rgba(255, 255, 255, 0.5); }
+.fig-frame img {
+  width: 100%;
+  height: auto;
+  max-height: min(calc(var(--vh) * 58), 520px);
+  object-fit: contain;
+  display: block;
+  border-radius: 6px;
+}
+.fig-frame.tall img {
+  max-height: min(calc(var(--vh) * 64), 580px);
+}
+.fig-frame.wide img {
+  max-height: min(calc(var(--vh) * 41), 370px);
+}
+.fig-frame iframe.deck-anim {
+  width: 100%;
+  height: min(calc(var(--vh) * 48), 440px);
+  border: 0;
+  display: block;
+  border-radius: 6px;
+}
+.fig-frame.tall iframe.deck-anim {
+  height: min(calc(var(--vh) * 64), 580px);
+}
+.fig-frame.wide iframe.deck-anim {
+  height: min(calc(var(--vh) * 42), 400px);
+}
+.fig-frame iframe.deck-anim.imprint,
+.fig-frame iframe.deck-anim.solo {
+  height: min(calc(var(--vh) * 58), 520px);
+}
+.fig-cap {
+  margin-top: 8px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: #666660;
+  text-align: center;
+  line-height: 1.35;
+}
+.fig-cap a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+.fine-print {
+  margin-top: 12px;
+  padding: 11px 15px;
+  border-radius: 10px;
+  background: var(--amber-soft);
+  border: 1px solid color-mix(in srgb, var(--amber) 35%, var(--border));
+  border-left: 3.5px solid var(--amber);
+  font-size: clamp(12.5px, 1.06vw, 15.5px);
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+.fine-print.red {
+  background: var(--red-soft);
+  border-color: color-mix(in srgb, var(--red) 35%, var(--border));
+  border-left-color: var(--red);
+}
+.fine-print.green {
+  background: var(--green-soft);
+  border-color: color-mix(in srgb, var(--green) 35%, var(--border));
+  border-left-color: var(--green);
+}
+.fine-print.blue {
+  background: var(--blue-soft);
+  border-color: color-mix(in srgb, var(--blue) 35%, var(--border));
+  border-left-color: var(--blue);
+}
+.fine-print .fp-tag {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--amber);
+  margin-right: 6px;
+}
+.fine-print.red .fp-tag   { color: var(--red); }
+.fine-print.green .fp-tag { color: var(--green); }
+.fine-print.blue .fp-tag  { color: var(--blue); }
+
+.math-box {
+  margin: 10px 0;
+  padding: 12px 18px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--green);
+  border-radius: 10px;
+  text-align: center;
+  overflow-x: auto;
+}
+
+.stat-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 10px 0;
+}
+.stat-box {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  text-align: left;
+}
+.stat-box .big {
+  font-family: var(--font-mono);
+  font-size: clamp(20px, 2.1vw, 31px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  color: var(--green);
+}
+.stat-box.amber .big { color: var(--amber); }
+.stat-box.blue .big  { color: var(--blue); }
+.stat-box.red .big   { color: var(--red); }
+.stat-box .lbl {
+  margin-top: 4px;
+  font-size: 13.5px;
+  line-height: 1.32;
+  color: var(--text-muted);
+}
+
+.pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.pill {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+}
+.pill.amber { background: var(--amber-soft); border-color: color-mix(in srgb, var(--amber) 38%, var(--border)); color: var(--amber); }
+.pill.blue  { background: var(--blue-soft);  border-color: color-mix(in srgb, var(--blue) 38%, var(--border));  color: var(--blue); }
+.pill.green { background: var(--green-soft); border-color: color-mix(in srgb, var(--green) 38%, var(--border)); color: var(--green); }
+.pill.red   { background: var(--red-soft);   border-color: color-mix(in srgb, var(--red) 38%, var(--border));   color: var(--red); }
+
+blockquote {
+  border-left: 3px solid var(--amber);
+  padding: 10px 16px;
+  margin: 10px 0;
+  background: var(--amber-soft);
+  border-radius: 0 10px 10px 0;
+  font-style: italic;
+  color: var(--text);
+  font-size: clamp(14px, 1.2vw, 17.5px);
+}
+blockquote cite {
+  display: block;
+  margin-top: 5px;
+  font-family: var(--font-mono);
+  font-style: normal;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.slide-ref {
+  margin-top: 14px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+/* Title & Act Header Slides */
+.title-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 0.85fr;
+  gap: 32px;
+  align-items: center;
+}
+.meta-bar {
+  margin-top: 24px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+.meta-bar b { color: var(--text); }
+
+/* Slide 7 embedded mKNN stage */
+.slide:has(> .mknn-stage-wrap) {
+  padding: calc(40px / var(--z)) 0 calc(10px / var(--z));
+}
+.mknn-stage-wrap {
+  zoom: calc(1 / var(--z));
+  --box: min(calc(var(--vh) * var(--z) * 100 - 60px), 96vw);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  gap: 8px;
+}
+.mknn-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: absolute; top: 10px; left: 40px; z-index: 2;
+  width: calc((100% - var(--box)) / 2 - 56px);
+  display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 14px; line-height: 1.5;
+  color: var(--text-muted);
+  pointer-events: none;
+  opacity: 0.85;
+}
+.mknn-iframe-box {
+  width: var(--box);
+  height: var(--box);
+  overflow: hidden;
+  background: #FAFAF7;
+}
+.mknn-iframe-box iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+/* Compact table */
+.mini-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: clamp(12px, 1.02vw, 14.5px);
+  margin-top: 8px;
+}
+.mini-table th, .mini-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+.mini-table th {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-muted);
+}
+.mini-table tr.highlight td {
+  background: var(--green-soft);
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* Entrance animations */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.slide.active .anim { animation: fadeUp 0.36s ease both; }
+.slide.active .d1   { animation-delay: 0.06s; }
+.slide.active .d2   { animation-delay: 0.13s; }
+.slide.active .d3   { animation-delay: 0.20s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .slide, .slide.active .anim { transition: none !important; animation: none !important; }
+}
+
+@media screen and (max-width: 960px) {
+  .split, .split.equal, .split.left-wide, .split.right-wide, .split.image-left, .title-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .card-grid.cols-3, .card-grid.cols-4, .card-grid.cols-5 { grid-template-columns: 1fr 1fr; }
+}
+@media screen and (max-width: 640px) {
+  .card-grid.cols-2, .card-grid.cols-3, .card-grid.cols-4, .card-grid.cols-5, .stat-strip {
+    grid-template-columns: 1fr;
+  }
+  #nav-hint { display: none; }
+}
+
+/* =====================================================================
+   SPEAKER NOTES & BROADCASTCHANNEL PRESENTER VIEW (?presenter=1 via N)
+===================================================================== */
+aside.notes { display: none; }
+
+#presenter-view {
+  display: none;
+  position: fixed; inset: 0;
+  background: var(--bg);
+  z-index: 1000;
+  flex-direction: column;
+}
+html.presenter-mode #presenter-view { display: flex; }
+html.presenter-mode .deck,
+html.presenter-mode #topbar,
+html.presenter-mode #progress,
+html.presenter-mode #nav-hint { display: none !important; }
+
+.pv-header {
+  background: var(--bg-deep);
+  border-bottom: 1px solid var(--border);
+  padding: 16px 26px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 20px;
+  align-items: center;
+}
+.pv-counter {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--green);
+}
+.pv-counter .cur { font-size: 22px; }
+.pv-title { font-size: 20px; font-weight: 700; color: var(--text); }
+.pv-section {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+}
+.pv-section .num { color: var(--amber); font-weight: 700; }
+
+.pv-notes {
+  flex: 1;
+  overflow-y: auto;
+  padding: 26px 34px;
+  max-width: 980px;
+}
+.pv-notes h4 {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--amber);
+  margin: 18px 0 6px;
+}
+.pv-notes h4:first-child { margin-top: 0; }
+.pv-notes p, .pv-notes li {
+  font-size: 16.5px;
+  line-height: 1.62;
+  color: var(--text-dim);
+  margin-bottom: 8px;
+}
+.pv-notes ul { padding-left: 20px; margin-bottom: 12px; }
+
+.pv-footer {
+  background: var(--bg-deep);
+  border-top: 1px solid var(--border);
+  padding: 13px 26px;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 24px;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.pv-next { color: var(--text-muted); }
+.pv-next b { color: var(--text); margin-left: 8px; font-family: var(--font-sans); font-size: 14px; }
+.pv-clock .lab { color: var(--text-muted); font-size: 10.5px; margin-right: 6px; text-transform: uppercase; }
+.pv-clock .val { font-weight: 700; font-size: 16px; }
+.pv-clock .val.elapsed { color: var(--green); }
+.pv-clock .val.time    { color: var(--amber); }
+
+html.in-iframe #topbar,
+html.in-iframe #progress,
+html.in-iframe #nav-hint { display: none !important; }
+/* Parts: a slide may hold several .pane blocks (direct children of the slide). One shows at a time; → / ← step
+   through them before leaving the slide. P (or the Steps / All button) shows all of them stacked. Opt-in: no .pane, no effect. */
+.slide > .pane { display: none; }
+.slide > .pane.on { display: block; animation: paneIn .3s ease both; }
+@keyframes paneIn { from { opacity: 0; } to { opacity: 1; } }
+.part-ind { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: .5em; font-weight: 600; color: var(--text-muted); white-space: nowrap; margin-left: .35em; }
+html.show-parts .slide > .pane { display: block; animation: none; }
+html.show-parts .slide { justify-content: flex-start; }
+html.show-parts .part-ind, html.show-parts .part-nav { display: none; }
+.fig-frame:has(> iframe.deck-anim) > .fig-src { top: auto; bottom: 8px; }   /* the top right corner belongs to the animation's playback strip */
+#parts-toggle .v-all { opacity: .55; } #parts-toggle .v-steps { font-weight: 700; color: var(--green); }
+html.show-parts #parts-toggle .v-steps { opacity: .55; font-weight: inherit; color: inherit; } html.show-parts #parts-toggle .v-all { opacity: 1; font-weight: 700; color: var(--green); }
+#print-btn, html.mobile #print-btn { display: none; } html.show-parts:not(.mobile) #print-btn { display: inline-block; }
+
+/* All view: every animation is replaced by still pictures of its steps, with their captions */
+.still-list { display: none; }
+html.show-parts .still-list { display: block; }
+html.show-parts #nav-hint { display: none; } html.show-parts .slide { padding-bottom: 60px; }
+html.show-parts .slide > * { flex: none; }   /* a long slide scrolls; it must not squeeze its parts */
+html.show-parts .has-stills > iframe, html.show-parts .has-stills > .anim-pop { display: none; }
+html.show-parts .fig-frame.has-stills { display: block; height: auto; padding: 0; background: none; border: 0; box-shadow: none; }
+.still { display: grid; grid-template-columns: minmax(0, 1fr) 312px; gap: 22px; align-items: start; background: #fff; color: #222220; border: 1.5px solid var(--border); border-radius: 14px; padding: 14px 18px; }
+.still + .still { margin-top: 14px; }
+.still svg { width: 100%; height: auto; display: block; font-family: 'DM Sans', system-ui, sans-serif; }
+.still-cap { font-size: 15.5px; line-height: 1.42; } .still-cap > div + div { margin-top: 10px; padding-top: 10px; border-top: 1px solid #E3E3DB; }
+.still-cap p { margin: 0; max-width: none; color: inherit; font-size: inherit; line-height: inherit; } .still-cap b { color: inherit; } .still-cap sub, .still-cap sup { font-size: .72em; line-height: 0; }
+.still-cap .sl { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; color: #1F7F3A; margin-bottom: 3px; }
+.still-cap .sl i { font-style: normal; flex: none; width: 19px; height: 19px; border-radius: 50%; background: #1F7F3A; color: #fff; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; }
+@media screen and (max-width: 900px) { .still { grid-template-columns: 1fr; } }
+
+/* Printing. Steps view: the slide as it stands. All view: this slide with everything on it. "Print deck": every slide in All view. */
+@page { size: landscape; margin: 10mm; }
+@media print {
+  :root { --z: .68 !important; --vh: 8.1px !important; --vw: 14.4px !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
+  #topbar, #progress, #nav-hint, #mobile-nav, #slide-menu, #glossary, #slide-qr, #qr-overlay, .anim-pop, .part-nav { display: none !important; }
+  .deck { position: static; width: auto; height: auto; }
+  .slide { display: none; position: static; inset: auto; padding: 0 !important; overflow: visible; transform: none !important; opacity: 1 !important; visibility: visible !important; transition: none !important; background: none !important; }
+  .slide.active { display: block; }
+  .slide .anim, .slide .pane { animation: none !important; opacity: 1; }
+  .slide::before, .slide.active::before { content: 'Slide ' attr(data-n); position: static; display: block; width: auto; height: auto; border: 0; font: 600 13px var(--font-mono); color: #66665F; text-align: right; margin-bottom: -16px; }
+  .slide::after { display: none !important; }
+  html.print-deck .slide { display: block; } html.print-deck .slide + .slide { break-before: page; }
+  h1, h2, h3, .kicker { break-after: avoid; } .still, .fig-frame:not(.has-stills), .card, .stat, .callout, table, tr, pre, figure, .math-box { break-inside: avoid; }
+  .slide > .pane::before, .still-list + *, .pane > p:has(+ .fig-frame, + table, + .math-box) { break-after: avoid; } .fig-frame.has-stills, .lead, .slide > p:last-of-type, .pane > p:last-child { break-before: avoid; }
+  .slide p { break-inside: avoid; }
+  .still, .fig-frame, .card { box-shadow: none !important; }
+}
+
+/* Part navigator: one small bar per part, current one filled, the others clickable */
+.part-nav { display: inline-flex; gap: 5px; margin-left: 14px; vertical-align: middle; }
+.part-nav button { position: relative; width: 24px; height: 8px; border: 0; border-radius: 2px; padding: 0; background: var(--border-bright); cursor: pointer; transition: background .2s, transform .15s; }
+.part-nav button::after { content: ''; position: absolute; inset: -9px -3px; }
+.part-nav button:hover { background: var(--text-muted); transform: scaleY(1.35); }
+.part-nav button.on { background: var(--green); cursor: default; transform: none; }
+.part-nav button:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+
+/* Slide menu (click the counter, or press S) */
+#topbar .counter { cursor: pointer; user-select: none; border-radius: 5px; padding: 2px 4px; }
+#topbar .counter:hover { background: var(--bg-card); }
+#topbar .counter .caret { font-size: .8em; opacity: .7; margin-left: 2px; }
+#slide-menu { position: fixed; inset: 0; z-index: 190; display: none; }
+#slide-menu.open { display: block; }
+#slide-menu .sm-backdrop { position: absolute; inset: 0; }
+#slide-menu .sm-panel { position: absolute; right: 12px; width: min(430px, 92vw); max-height: min(74vh, 660px); overflow-y: auto; padding: 6px 6px 8px;
+  background: var(--bg); border: 1px solid var(--border-bright); border-radius: 10px; box-shadow: 0 14px 40px rgba(0,0,0,.22);
+  font-family: var(--font-sans); color: var(--text); }
+#slide-menu .sm-sec { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); padding: 10px 10px 4px; }
+#slide-menu .sm-item { display: flex; align-items: baseline; gap: 10px; width: 100%; text-align: left; background: none; border: 0; border-radius: 6px; padding: 6px 10px; color: var(--text-dim); font: 13.5px/1.3 var(--font-sans); cursor: pointer; }
+#slide-menu .sm-item .n { flex: none; width: 2.2ch; font-family: var(--font-mono); font-size: 11.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+#slide-menu .sm-item .parts { margin-left: auto; flex: none; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted); }
+#slide-menu .sm-item:hover, #slide-menu .sm-item.sel { background: var(--bg-card); color: var(--text); }
+#slide-menu .sm-item.cur { color: var(--text); font-weight: 650; box-shadow: inset 3px 0 0 var(--green); }
+html.show-parts .slide > .pane + .pane, html.show-parts .slide > .pane:first-of-type { margin-top: 22px; }
+html.show-parts .slide > .pane::before { content: attr(data-show-label); display: block; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); border-top: 1px dashed var(--border, rgba(128,128,128,.4)); padding-top: 10px; margin-bottom: 10px; }
+html.show-parts .reveal-step { opacity: 1; transform: none; pointer-events: auto; }
+.reveal-step { opacity: 0; transform: translateY(8px); transition: opacity .35s, transform .35s; pointer-events: none; }
+.reveal-step.shown { opacity: 1; transform: none; }
+.lecun-note { margin-top: 10px; font-weight: 700; font-size: 1.1em; color: #F28C28 !important; }
+.card { transition: box-shadow .35s, border-color .35s, background .35s; }
+.card:has(.reveal-step.shown) { border-color: #F28C28; box-shadow: 0 0 0 3px rgba(242,140,40,0.55), 0 0 22px rgba(242,140,40,0.35); background: var(--amber-soft); }
+
+/* ===== GLOSSARY DRAWER ===== */
+#glossary { position: fixed; inset: 0; z-index: 200; display: none; }
+#glossary.open { display: block; }
+#glossary .g-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.35); }
+#glossary .g-panel {
+  position: absolute; top: 0; right: 0; bottom: 0;
+  width: min(440px, 92vw);
+  background: var(--bg); border-left: 1px solid var(--border-bright);
+  box-shadow: -8px 0 30px rgba(0,0,0,0.18);
+  display: flex; flex-direction: column;
+  font-family: var(--font-sans); color: var(--text);
+}
+#glossary .g-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 18px 8px; font-family: var(--font-mono);
+}
+#glossary .g-head h2 { font-size: 14px; font-weight: 700; color: var(--amber); margin: 0; letter-spacing: .04em; text-transform: uppercase; }
+#glossary .g-close {
+  background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--text-dim);
+  font-size: 14px; line-height: 1; padding: 3px 8px; cursor: pointer;
+}
+#glossary .g-close:hover { border-color: var(--amber); color: var(--text); }
+#glossary #g-search {
+  margin: 0 18px 10px; padding: 8px 10px; font: 13px var(--font-sans);
+  background: var(--bg-card); color: var(--text);
+  border: 1px solid var(--border); border-radius: 6px; outline: none;
+}
+#glossary #g-search:focus { border-color: var(--amber); }
+#glossary .g-list { overflow-y: auto; padding: 0 18px 24px; margin: 0; }
+#glossary .g-item { padding: 11px 0; border-top: 1px solid var(--rule); }
+#glossary dt { font-weight: 700; font-size: 14px; color: var(--text); }
+#glossary dd { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--text-dim); }
+#glossary .g-goto {
+  display: inline-block; margin-top: 5px; font: 11px var(--font-mono); color: var(--blue);
+  background: none; border: none; padding: 0; cursor: pointer; text-decoration: underline;
+}
+#glossary .g-empty { display: none; padding: 16px 0; color: var(--text-muted); font-size: 13px; }
+html.presenter-mode #glossary, html.presenter-mode #glossary-btn,
+html.in-iframe #glossary, html.in-iframe #glossary-btn { display: none !important; }
+
+/* ===== MOBILE MODE (html.mobile set by JS: narrow screens + phones in landscape) =====
+   Desktop is untouched: every rule below is scoped to html.mobile. */
+#mobile-nav { display: none; }
+html.mobile #topbar { padding: 0 10px; }
+html.mobile #topbar .right-tools { gap: 6px; }
+html.mobile #topbar .brand { gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; }
+html.mobile #topbar .brand > span:nth-child(2),
+html.mobile #topbar .brand > .sep { display: none; }
+html.mobile #topbar .section-marker { overflow: hidden; text-overflow: ellipsis; }
+html.mobile #blog-link,
+html.mobile #presenter-btn,
+html.mobile #nav-hint,
+html.mobile .mknn-topbar { display: none !important; }
+html.mobile #theme-toggle, html.mobile #glossary-btn, html.mobile #lang-toggle, html.mobile #mode-toggle {
+  font-size: 15px; padding: 2px 7px; line-height: 1.2;
+}
+html.mobile #parts-toggle .lbl { display: none; } html.mobile.show-parts #parts-toggle { border-color: var(--green); background: var(--bg-card, #fff); }
+html.mobile #topbar .counter { white-space: nowrap; }
+html.mobile .slide > h1, html.mobile .slide > h2 { white-space: normal; height: auto; line-height: 1.18; flex: none; }
+html.mobile .slide { padding-bottom: calc(64px / var(--z)); }
+html.mobile .slide.active::after { bottom: 62px; }
+html.mobile .mknn-stage-wrap { --box: min(calc(var(--vh) * var(--z) * 100 - 112px), 96vw); }
+html.mobile #mobile-nav {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 100;
+  height: calc(52px + env(safe-area-inset-bottom, 0px));
+  padding: 0 10px env(safe-area-inset-bottom, 0px);
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid var(--border);
+  font-family: var(--font-mono);
+}
+#mobile-nav button {
+  font: 600 14px/1 var(--font-mono);
+  color: var(--text);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  min-width: 44px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#mobile-nav button:active { border-color: var(--amber); }
+#mobile-nav .mn-mid { display: flex; align-items: center; gap: 8px; }
+#mobile-nav .mn-pos { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+#mobile-nav #mn-replay[hidden] { display: none; }
+html.in-iframe #mobile-nav, html.presenter-mode #mobile-nav { display: none !important; }
+
+/* ===== PER-SLIDE QR CODE (desktop): links to the current slide on the blog ===== */
+#slide-qr {
+  display: none;
+  position: fixed; top: 46px; right: 14px; z-index: 95;
+  width: calc(150px * var(--z)); height: calc(150px * var(--z)); padding: 4px;
+  background: #fff; border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: var(--shadow-card);
+  cursor: zoom-in;
+}
+#slide-qr.ready { display: block; }
+#slide-qr svg, #qr-overlay .qr-big svg { width: 100%; height: 100%; display: block; }
+#qr-overlay {
+  position: fixed; inset: 0; z-index: 210;
+  display: none; align-items: center; justify-content: center;
+  background: rgba(0,0,0,0.45);
+  cursor: zoom-out;
+}
+#qr-overlay.open { display: flex; }
+#qr-overlay .qr-card {
+  background: #fff; border-radius: 16px;
+  padding: 22px 22px 14px; text-align: center;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+}
+#qr-overlay .qr-big { width: min(62vh, 80vw); height: min(62vh, 80vw); }
+#qr-overlay .qr-cap { margin-top: 10px; font: 600 14px var(--font-mono); color: #222220; }
+html.mobile #slide-qr, html.mobile #qr-overlay,
+html.in-iframe #slide-qr, html.in-iframe #qr-overlay,
+html.presenter-mode #slide-qr, html.presenter-mode #qr-overlay { display: none !important; }
+/* template additions (the only deviations from the original CSS) */
+#lang-toggle[hidden] { display: none !important; }
+.fig-cap b, .fig-cap strong { color: #222220; }   /* caption sits on a white frame in BOTH themes */
+
+.anim-pop {
+  position: absolute; top: 8px; left: 10px; z-index: 3;
+  font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
+  color: #3f3f3a; background: rgba(255,255,255,0.92); border: 1px solid #d4d4cc; border-radius: 999px;
+  padding: 3px 9px; text-decoration: none; backdrop-filter: blur(4px); box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+  transition: border-color 0.15s, color 0.15s;
+}
+.anim-pop:hover { color: #111; border-color: #888; }
+
+/* Shapes and labels of the Figure 1 diagrams, for the All view and printing */
+.still-pic .ar  { stroke: #5a5a5a; stroke-width: 2.4; fill: none; }
+.still-pic .ard { stroke: #5a5a5a; stroke-width: 2.4; fill: none; stroke-dasharray: 5 4; }
+.still-pic .bx { stroke-width: 2.5; }
+.still-pic .hh  { fill: #fff; stroke: #666; }
+.still-pic .in  { fill: #d8d8d8; stroke: #777; }
+.still-pic .lg  { font-family: 'DM Sans', system-ui, sans-serif; font-size: 14px; fill: #333; }
+.still-pic .pr  { fill: #fde3a7; stroke: #7a6a4a; }
+.still-pic .tf  { fill: #ff8080; stroke: #7a4a4a; }
+.still-pic .tl  { font-family: 'Times New Roman', Times, 'STIX Two Text', serif; font-weight: 700; font-size: 25px; fill: #222; text-anchor: middle; }
+.still-pic .tl .sb { font-size: 17px; }
+.still-pic .ttl { font-family: 'DM Sans', system-ui, sans-serif; font-size: 22px; font-weight: 600; fill: #222; text-anchor: middle; }
+</style>
+</head>
+<body>
+
+<!-- Fixed Top Chrome -->
+<header id="topbar">
+  <div class="brand">
+    <span class="dot"></span>
+    <span>ML Paper Review</span>
+    <span class="sep">·</span>
+    <span class="section-marker"><span class="num">00</span> setup</span>
+  </div>
+  <div class="right-tools">
+    <a id="blog-link" href="../" title="Back">← Back</a>
+    <button id="glossary-btn" title="Open glossary (G)">📖 Glossary (G)</button>
+    <button id="presenter-btn" title="Open synced Presenter Notes window (N)">🎤 Notes (N)</button>
+    <button id="parts-toggle" title="Step through each slide, or show all of its parts and steps at once (P)" hidden>🧩<span class="lbl"> <span class="v-steps">Steps</span> / <span class="v-all">All</span> (P)</span></button>
+    <button id="print-btn" title="Print every slide with all of its parts and steps, or save them as one PDF. For just this slide, use the browser's own print command.">🖨 Print deck</button>
+    <button id="mode-toggle" title="Switch Talk / Full mode (M)">🎯 Talk (M)</button>
+    <button id="lang-toggle" title="Switch language EN / PL (L)">🇵🇱 PL</button>
+    <button id="theme-toggle" title="Toggle Light / Dark theme (T)">🌙 Dark</button>
+    <span class="counter"><span class="cur">01</span> / --</span>
+  </div>
+</header>
+<div id="progress" style="width: 0%;"></div>
+<nav id="mobile-nav" aria-label="Slide navigation">
+  <button id="mn-prev" aria-label="Previous">◀</button>
+  <div class="mn-mid">
+    <button id="mn-replay" aria-label="Replay step" hidden>↻</button>
+    <span class="mn-pos" id="mn-pos"></span>
+  </div>
+  <button id="mn-next" aria-label="Next">▶</button>
+</nav>
+<button id="slide-qr" title="Scan to open this slide on your phone (Q to enlarge)" aria-label="QR code linking to this slide"></button>
+<div id="qr-overlay" role="dialog" aria-label="QR code for this slide"><div class="qr-card"><div class="qr-big"></div><div class="qr-cap"></div></div></div>
+<div data-i18n="s1" id="nav-hint"><kbd>←</kbd> <kbd>→</kbd> navigate · <kbd>M</kbd> mode · <kbd>T</kbd> theme · <kbd>N</kbd> speaker notes · <kbd>G</kbd> glossary · <kbd>S</kbd> slides · <kbd>P</kbd> steps / all</div>
+
+<div id="glossary">
+  <div class="g-backdrop"></div>
+  <div class="g-panel" role="dialog" aria-label="Glossary">
+    <div class="g-head"><h2 data-i18n="s2">Glossary</h2><button class="g-close" title="Close (Esc)">✕</button></div>
+    <input id="g-search" type="search" placeholder="Search terms…" autocomplete="off">
+    <dl class="g-list">
+    <div class="g-item"><dt>Next-token prediction</dt><dd>Standard LLM training: predict the next token from the previous ones. The target is a one-hot label, which is a low-signal target.</dd><button class="g-goto" data-goto="slide-ntp">→ see slide</button></div>
+    <div class="g-item"><dt>NextLat (Next-Latent Prediction)</dt><dd>An extra loss that trains a small MLP to predict the next token’s final hidden state from the current hidden state and the next token, on top of normal next-token training.</dd><button class="g-goto" data-goto="slide-nextlat">→ see slide</button></div>
+    <div class="g-item"><dt>Latent / hidden state</dt><dd>The vector of several thousand floats that a layer (here, the final layer) produces for a token position. It is the “state” NextLat supervises.</dd><button class="g-goto" data-goto="slide-llm">→ see slide</button></div>
+    <div class="g-item"><dt>Belief state</dt><dd>A compressed summary of history that is sufficient for predicting the future. The paper shows NextLat latents provably converge toward belief states.</dd><button class="g-goto" data-goto="slide-belief">→ see slide</button></div>
+    <div class="g-item"><dt>Mode collapse</dt><dd>A failure of latent-space self-supervision where the model maps everything to the same (or trivial) representation, which makes the latent loss easy but useless.</dd><button class="g-goto" data-goto="slide-detour">→ see slide</button></div>
+    <div class="g-item"><dt>Self-supervised learning</dt><dd>Learning from the structure of unlabeled data by creating the supervision signal from the data itself. It scales because it needs no labels.</dd><button class="g-goto" data-goto="slide-detour">→ see slide</button></div>
+    <div class="g-item"><dt>Two views</dt><dd>Two different versions of the same data (masked, or cropped, etc.) used to build a prediction or comparison target. NextLat gets its second view from autoregressive masking.</dd><button class="g-goto" data-goto="slide-answers">→ see slide</button></div>
+    <div class="g-item"><dt>Teacher forcing</dt><dd>Feeding the true next token (not the model’s own prediction) as the input for the next step. Shown in red in the Figure 1 panels.</dd><button class="g-goto" data-goto="slide-nextlat">→ see slide</button></div>
+    <div class="g-item"><dt>MTP (multi-token prediction)</dt><dd>Training that predicts several future tokens at once, from one hidden state. Still supervises in token space.</dd><button class="g-goto" data-goto="slide-mtp">→ see slide</button></div>
+    <div class="g-item"><dt>JEPA</dt><dd>Joint-Embedding Predictive Architecture: predict the latent of a target from the latent of a context, instead of predicting pixels (I-JEPA is the image version).</dd><button class="g-goto" data-goto="slide-ijepa">→ see slide</button></div>
+    <div class="g-item"><dt>Student / teacher</dt><dd>Two networks in DINO-style training; the teacher is a slowly-updated copy of the student and provides the target, which helps avoid mode collapse.</dd><button class="g-goto" data-goto="slide-dino">→ see slide</button></div>
+    <div class="g-item"><dt>Stop-gradient (sg)</dt><dd>An operation that blocks gradients through a target, so the model is trained to match it without the target being pulled toward the prediction. NextLat uses it on the target hidden state.</dd><button class="g-goto" data-goto="slide-objective">→ see slide</button></div>
+    <div class="g-item"><dt>Self-speculative decoding</dt><dd>The model drafts several tokens itself (here with the latent dynamics model), then verifies them in one pass. NextLat can draft variable-length sequences, even beyond its training horizon.</dd><button class="g-goto" data-goto="slide-language">→ see slide</button></div>
+    <div class="g-item"><dt>Effective latent rank</dt><dd>The exponentiated entropy of the normalized singular values of the hidden states; lower means more compact representations.</dd><button class="g-goto" data-goto="slide-manhattan">→ see slide</button></div>
+    <div class="g-item"><dt>World model</dt><dd>A model that takes the current state plus an action and predicts the future state, learning the dynamics of the world. In NextLat, the action is the next token.</dd><button class="g-goto" data-goto="slide-worldmodels">→ see slide</button></div>
+    <div data-i18n="s32" class="g-empty">No matching terms.</div>
+    </dl>
+  </div>
+</div>
+
+<!-- Presenter View (activated with ?presenter=1 or N key) -->
+<div id="presenter-view">
+  <div class="pv-header">
+    <div class="pv-counter"><span class="cur">01</span> / --</div>
+    <div class="pv-title">Loading…</div>
+    <div class="pv-section"><span class="num">00</span> setup</div>
+  </div>
+  <div class="pv-notes"></div>
+  <div class="pv-footer">
+    <div class="pv-next">NEXT → <b>—</b></div>
+    <div class="pv-clock"><span class="lab">Elapsed</span><span class="val elapsed">00:00</span></div>
+    <div class="pv-clock"><span class="lab">Clock</span><span class="val time">--:--</span></div>
+  </div>
+</div>
+
+<!-- =====================================================================
+     SLIDE DECK — each <section class="slide" data-section="..."> is one slide.
+     data-section must be one of the keys of UI.en.sections in the script below.
+     The first slide carries class="active". Keep <aside class="notes"> as the LAST child of a slide.
+===================================================================== -->
+<main class="deck">
+
+<section class="slide active" data-section="setup">
+  <div class="title-grid">
+    <div>
+      <h1 class="anim d1">Next-Latent Prediction Transformers Learn<br><span class="c-green">Compact World Models</span></h1>
+      <div class="pill-row anim d3">
+        <span class="pill green">Microsoft Research</span>
+        <span class="pill blue">Teoh et al.</span>
+        <span class="pill amber">arXiv 2511.05963</span>
+      </div>
+      <div class="meta-bar anim d3">
+        <span>ML paper review by <b>Ted Kyi</b></span>
+          <span>August 2026</span>
+        <span><a href="https://arxiv.org/abs/2511.05963" target="_blank" rel="noopener" style="color:inherit">https://arxiv.org/abs/2511.05963</a></span>
+      </div>
+    </div>
+    <div class="fig-frame anim d2">
+      <a class="fig-src" href="https://arxiv.org/abs/2511.05963" target="_blank" rel="noopener">From arXiv ↗</a>
+      <img src="assets/paper-first-page.png" alt="First page of the paper Next-Latent Prediction Transformers Learn Compact World Models, with the Figure 1 overview of predictive mechanisms">
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="slide-intro" data-section="setup">
+  <div class="kicker amber anim">Overview</div>
+  <h2 class="anim d1">NextLat adds <span class="c-amber">one extra loss term</span> to next-token training</h2>
+  <ul class="clean anim d2">
+    <li><b>Next-Latent Prediction</b> is a modified training objective for LLMs.</li>
+    <li>The goal of NextLat is to train better models, which if trained on the same data as standard next-token prediction, will <b>generalize better</b>.</li>
+    <li>NextLat introduces an additional loss term for <b>predicting the next token’s final hidden state</b>.</li>
+    <li>The paper shows that this causes latents to converge toward <b>belief states</b>.</li>
+    <li>The technique is self-supervised, adds minimal compute, and affords the same level of <b>parallelizable training</b> as regular LLMs.</li>
+  </ul>
+  <div class="fine-print anim d3"><span class="fp-tag">Note</span>This is a high-level view of the concept, not the details.</div>
+</section>
+
+<section class="slide" id="slide-detour" data-section="images">
+  <div class="kicker blue anim">Detour</div>
+  <h2 class="anim d1">Learning image features: <span class="c-blue">three design choices</span> and one core obstacle</h2>
+  <ul class="clean blue anim d2">
+    <li><b>Self-supervised</b> image models learn to extract useful features and encode them well in the model’s latent space.</li>
+    <li>They <b>scale well</b> because self-supervised models don’t need any labels.</li>
+    <li>One choice will be whether to calculate loss using <b>pixel values</b> or only via <b>latents</b>.</li>
+    <li>A minor choice will be how to create <b>two different views</b> of the data: masking or other image augmentations such as crops.</li>
+    <li>A third choice will be whether to have <b>only one model</b>, or to require some second network.</li>
+    <li>The core obstacle will be avoiding <b class="c-red">mode collapse</b>.</li>
+  </ul>
+</section>
+
+<section class="slide" data-section="images">
+  <div class="kicker blue anim">Image models · Pixel loss</div>
+  <h2 class="anim d1">PixelCNN and MAE <span class="c-blue">predict pixels</span></h2>
+  <div class="split equal anim d2">
+    <div class="fig-frame ">
+      <a class="fig-src" href="https://arxiv.org/abs/1606.05328" target="_blank" rel="noopener">From van den Oord et al. 2016 ↗</a>
+      <img src="assets/pixelcnn.png" alt="PixelCNN: autoregressive pixel prediction, with a conditioning mask over the image">
+      
+      <div class="fig-cap"><b>Source:</b> <a href="https://arxiv.org/abs/1606.05328" target="_blank" rel="noopener">van den Oord et al. (2016), PixelCNN ↗</a> — predict each pixel from the pixels before it</div>
+    </div>
+    <div class="fig-frame ">
+      <a class="fig-src" href="https://arxiv.org/abs/2111.06377" target="_blank" rel="noopener">From He et al. 2021 ↗</a>
+      <img src="assets/mae.png" alt="Masked autoencoder: masked input patches go through an encoder and decoder to reconstruct the target pixels">
+      
+      <div class="fig-cap"><b>Source:</b> <a href="https://arxiv.org/abs/2111.06377" target="_blank" rel="noopener">He et al. (2021), MAE ↗</a> — mask patches, reconstruct the pixels</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-section="images">
+  <div class="kicker blue anim">Image models · Contrastive</div>
+  <h2 class="anim d1">SimCLR compares <span class="c-blue">latents of two augmented views</span></h2>
+  <div class="split equal anim d2">
+    <div class="fig-frame ">
+      <a class="fig-src" href="https://arxiv.org/abs/2002.05709" target="_blank" rel="noopener">From Chen et al. 2020 ↗</a>
+      <img src="assets/simclr-augment.png" alt="SimCLR: two augmentations of the same image are encoded and their representations are made to agree">
+      
+      <div class="fig-cap"><b>Source:</b> <a href="https://arxiv.org/abs/2002.05709" target="_blank" rel="noopener">Chen et al. (2020), SimCLR ↗</a> — maximize agreement between views</div>
+    </div>
+    <div class="fig-frame ">
+      <a class="fig-src" href="https://arxiv.org/abs/2002.05709" target="_blank" rel="noopener">From Chen et al. 2020 ↗</a>
+      <img src="assets/simclr-views.png" alt="SimCLR crop strategies: global and local views, and adjacent views">
+      
+      <div class="fig-cap"><b>Source:</b> <a href="https://arxiv.org/abs/2002.05709" target="_blank" rel="noopener">Chen et al. (2020), SimCLR ↗</a> — views are crops of the same image</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="slide-ijepa" data-section="images">
+  <div class="kicker blue anim">Image models · Joint embedding</div>
+  <h2 class="anim d1">I-JEPA <span class="c-blue">predicts latents</span> of masked target blocks</h2>
+  <div class="fig-frame tall anim d2" style="align-self:center;max-width:760px;width:100%;margin:0 auto">
+    <a class="fig-src" href="https://arxiv.org/abs/2301.08243" target="_blank" rel="noopener">From Assran et al. 2023 ↗</a>
+    <img src="assets/ijepa.png" alt="I-JEPA: a context encoder and predictor estimate target-block representations produced by a target encoder">
+    <div class="fig-cap"><b>Source:</b> <a href="https://arxiv.org/abs/2301.08243" target="_blank" rel="noopener">Assran et al. (2023), I-JEPA ↗</a></div>
+  </div>
+</section>
+
+<section class="slide" id="slide-dino" data-section="images">
+  <div class="kicker blue anim">Image models · Self-distillation</div>
+  <h2 class="anim d1">DINO trains a <span class="c-blue">student to match a teacher</span></h2>
+  <div class="fig-frame tall anim d2" style="max-width:640px;width:100%;margin:0 auto">
+    <a class="fig-src" href="https://arxiv.org/abs/2104.14294" target="_blank" rel="noopener">From Caron et al. 2021 ↗</a>
+    <img src="assets/dino.png" alt="DINO: student and teacher networks see two views of x; the teacher uses centering and a stop-gradient, updated by an exponential moving average">
+    <div class="fig-cap"><b>Source:</b> <a href="https://arxiv.org/abs/2104.14294" target="_blank" rel="noopener">Caron et al. (2021), DINO ↗</a></div>
+  </div>
+</section>
+
+<section class="slide" data-section="images">
+  <div class="kicker blue anim">Detour summary</div>
+  <h2 class="anim d1">Image-model loss evolved <span class="c-blue">from pixels to latents</span></h2>
+  <div class="split equal anim d2" style="align-items:start">
+    <ul class="clean blue">
+      <li><b>Loss evolved from pixels to latent-based</b>
+        <ul class="clean blue" style="margin-top:6px">
+          <li>PixelCNN and MAE predict pixels</li>
+          <li>SimCLR and I-JEPA compare raw latents</li>
+          <li>DINO does cross-entropy on learned prototypes based on the latents</li>
+        </ul></li>
+      <li><b>All use augmentations</b>
+        <ul class="clean blue" style="margin-top:6px">
+          <li>MAE, PixelCNN, and early JEPA used masking</li>
+          <li>SimCLR, LeJEPA, and DINOs use crops, etc.</li>
+        </ul></li>
+    </ul>
+    <ul class="clean blue">
+      <li>SimCLR only had <b>one model</b>, but needed <b>negative examples</b>.</li>
+      <li>Later latent models have a form of <b>two separate models</b>, with varying details how student/teacher differ, to avoid mode collapse.</li>
+      <li><b>DINO v3</b> is widely considered the state of the art for image features.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="slide" id="slide-llm" data-section="method">
+  <div class="kicker green anim">Back to LLMs</div>
+  <h2 class="anim d1">A token is <span class="c-red">low signal</span>; a hidden state can be <span class="c-green">much richer</span></h2>
+  <div class="split equal anim d2" style="align-items:start">
+    <div>
+      <p class="lead" style="margin-bottom:10px"><b>What can we take from image models and apply to LLMs?</b></p>
+      <ul class="clean green">
+        <li>The loss from a pixel or token is <b>low signal</b>
+          <ul class="clean green" style="margin-top:6px"><li>For a token, it’s just a one-hot label indicating the correct next token</li></ul></li>
+        <li>The loss from a hidden state can be <b>much richer</b>
+          <ul class="clean green" style="margin-top:6px"><li>The final hidden state of an LLM is several thousand floating point numbers</li></ul></li>
+      </ul>
+    </div>
+    <div>
+      <div class="fine-print red"><span class="fp-tag">BUT</span>
+        <ul class="clean" style="margin-top:6px">
+          <li>How can we generate <b>two views</b> of the data?</li>
+          <li>How do we avoid <b>mode collapse</b>?</li>
+          <li>Since LLMs are huge, how can we avoid having a <b>second model</b>?</li>
+        </ul></div>
+      <div class="fine-print green reveal-step" style="margin-top:14px"><span class="fp-tag">Answer</span>NextLat does all of the above by building upon next-token prediction.</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-section="method">
+  <div class="kicker green anim">Figure 1 · Predictive mechanisms</div>
+  <h2 class="anim d1">NextLat’s answer: <span class="c-green">four ways to supervise</span> a transformer</h2>
+  <div class="fig-frame wide anim d2" style="margin-bottom:10px">
+    <a class="fig-src" href="https://arxiv.org/abs/2511.05963" target="_blank" rel="noopener">Redrawn from Fig. 1 ↗</a>
+    <iframe class="deck-anim" style="height:min(calc(var(--vh) * 50), 440px)" id="anim-fig1-overview" data-anim-id="fig1-overview" data-anim-total="4"
+            data-src="assets/anim-fig1-overview.html?v=490f06e9&amp;pause&amp;id=fig1-overview"
+            title="Figure 1 redrawn and animated: next-token, multi-token, joint multi-token and next-latent prediction, one after another"></iframe>
+    <div class="fig-cap"><b>Source:</b> <a href="https://arxiv.org/abs/2511.05963" target="_blank" rel="noopener">Teoh et al. (2025), Fig. 1 ↗</a> (redrawn) — left to right: next-token, multi-token, joint multi-token, next-latent</div>
+  </div>
+  <p class="lead anim d3" style="margin:0">We will review this diagram over the next few slides.</p>
+</section>
+
+<section class="slide" id="slide-ntp" data-section="method">
+  <div class="kicker red anim">Figure 1 · Panel 1</div>
+  <h2 class="anim d1">Next-token prediction: <span class="c-red">low-signal</span> token space</h2>
+  <div class="split right-wide anim d2">
+    <ul class="clean red"><li>Standard LLM <b>predicts one token at a time</b></li><li>Predicts in token space, which is <b>low signal</b></li></ul>
+    <div class="fig-frame tall">
+      <a class="fig-src" href="https://arxiv.org/abs/2511.05963" target="_blank" rel="noopener">Fig. 1 ↗</a>
+      <iframe class="deck-anim" id="anim-fig1-ntp" data-anim-id="fig1-ntp" data-anim-total="2"
+              data-src="assets/anim-fig1-ntp.html?v=c9b33279&amp;pause&amp;id=fig1-ntp" title="Animated: X1 to X3 flow into h3, which predicts the next token X4"></iframe>
+      <div class="fig-cap"><b>Source:</b> <a href="https://arxiv.org/abs/2511.05963" target="_blank" rel="noopener">Teoh et al. (2025), Fig. 1 ↗</a> (redrawn)</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="slide-mtp" data-section="method">
+  <div class="kicker amber anim">Figure 1 · Panel 2</div>
+  <h2 class="anim d1">Multi-token prediction: more signal, <span class="c-amber">still tokens</span></h2>
+  <div class="split right-wide anim d2">
+    <ul class="clean amber"><li>Additional learning signal from predicting <b>multiple tokens</b></li><li>But it’s still in <b>low signal token space</b></li><li>Predictions can be weak</li></ul>
+    <div class="fig-frame tall">
+      <a class="fig-src" href="https://arxiv.org/abs/2511.05963" target="_blank" rel="noopener">Fig. 1 ↗</a>
+      <iframe class="deck-anim" id="anim-fig1-mtp" data-anim-id="fig1-mtp" data-anim-total="2"
+              data-src="assets/anim-fig1-mtp.html?v=e1be4bc5&amp;pause&amp;id=fig1-mtp" title="Animated: h3 predicts X4, X5 and X6 in parallel"></iframe>
+      <div class="fig-cap"><b>Source:</b> <a href="https://arxiv.org/abs/2511.05963" target="_blank" rel="noopener">Teoh et al. (2025), Fig. 1 ↗</a> (redrawn)</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-section="method">
+  <div class="kicker amber anim">Figure 1 · Panel 3</div>
+  <h2 class="anim d1">Joint multi-token prediction: <span class="c-amber">better than MTP</span>, still tokens</h2>
+  <div class="split right-wide anim d2">
+    <ul class="clean amber"><li>Predictions can be <b>better than regular MTP</b></li><li>But we’re still in <b>low signal token space</b></li></ul>
+    <div class="fig-frame tall">
+      <a class="fig-src" href="https://arxiv.org/abs/2511.05963" target="_blank" rel="noopener">Fig. 1 ↗</a>
+      <iframe class="deck-anim" id="anim-fig1-jmtp" data-anim-id="fig1-jmtp" data-anim-total="2"
+              data-src="assets/anim-fig1-jmtp.html?v=8e06dfbd&amp;pause&amp;id=fig1-jmtp" title="Animated: h3 and the teacher-forced tokens X4, X5 jointly predict X4, X5, X6"></iframe>
+      <div class="fig-cap"><b>Source:</b> <a href="https://arxiv.org/abs/2511.05963" target="_blank" rel="noopener">Teoh et al. (2025), Fig. 1 ↗</a> (redrawn)</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="slide-nextlat" data-section="method">
+  <div class="kicker green anim">Figure 1 · Panel 4</div>
+  <h2 class="anim d1">NextLat: also predict the <span class="c-green">next token’s latent</span></h2>
+  <div class="split right-wide anim d2">
+    <ul class="clean green"><li>In addition to regular next-token prediction,</li><li>We also predict the <b>next token’s latent</b> (with a small MLP)</li><li>We benefit from <b>high signal latent loss</b></li></ul>
+    <div class="fig-frame tall">
+      <a class="fig-src" href="https://arxiv.org/abs/2511.05963" target="_blank" rel="noopener">Fig. 1 ↗</a>
+      <iframe class="deck-anim" id="anim-fig1-nextlat" data-anim-id="fig1-nextlat" data-anim-total="4"
+              data-src="assets/anim-fig1-nextlat.html?v=1643060b&amp;pause&amp;id=fig1-nextlat" title="Animated: the latent is rolled forward h3 to h4 to h5 using teacher-forced tokens, then read out to tokens"></iframe>
+      <div class="fig-cap"><b>Source:</b> <a href="https://arxiv.org/abs/2511.05963" target="_blank" rel="noopener">Teoh et al. (2025), Fig. 1 ↗</a> (redrawn)</div>
+    </div>
+  </div>
+</section>
+
+<section class="slide" id="slide-answers" data-section="method">
+  <div class="kicker green anim">NextLat’s answers</div>
+  <h2 class="anim d1">Next-token prediction <span class="c-green">solves all three problems</span> at once</h2>
+  <div class="card-grid cols-3 anim d2">
+    <div class="card tagged blue">
+      <span class="tag-label">Question 1</span>
+      <h3>How can we generate two views of the data?</h3>
+      <p>Reuse the <b>autoregressive masking</b> of next-token prediction for next-latent prediction.</p>
+    </div>
+    <div class="card tagged amber">
+      <span class="tag-label">Question 2</span>
+      <h3>How do we avoid mode collapse?</h3>
+      <p>Keeping next-token prediction <b>forces latents to be representative</b>.</p>
+    </div>
+    <div class="card tagged green">
+      <span class="tag-label">Question 3</span>
+      <h3>Since LLMs are huge, how can we avoid having a second model?</h3>
+      <p>Image models needed either negative examples or an asymmetric (additional) model to avoid mode collapse.</p>
+      <p style="margin-top:8px">By using next-token prediction to avoid mode collapse, we avoid the problem of a second model (or other complex comparison schemes).</p>
+    </div>
+  </div>
+</section>
+
+<section class="slide" data-section="method">
+  <div class="kicker green anim">Unrolled</div>
+  <h2 class="anim d1">A regular LLM, <span class="c-blue">unrolled</span></h2>
+  <div class="fig-frame tall anim d2">
+    <iframe class="deck-anim" id="anim-unrolled-llm" data-anim-id="unrolled-llm" data-anim-total="2"
+            data-src="assets/anim-unrolled-llm.html?v=a575dbcc&amp;pause&amp;id=unrolled-llm" style="height:min(calc(var(--vh) * 70), 622px)"
+            title="A regular LLM unrolled over five token positions: all positions rise through the layers together, then each reads out next-token probabilities"></iframe>
+    <div class="fig-cap">Diagram from the original talk slides, animated</div>
+  </div>
+</section>
+
+<section class="slide" data-section="method">
+  <div class="kicker green anim">Unrolled</div>
+  <h2 class="anim d1">Next-Latent Prediction, <span class="c-green">unrolled</span></h2>
+  <div class="fig-frame tall anim d2">
+    <iframe class="deck-anim" id="anim-unrolled-nextlat" data-anim-id="unrolled-nextlat" data-anim-total="3"
+            data-src="assets/anim-unrolled-nextlat.html?v=99bac457&amp;pause&amp;id=unrolled-nextlat" style="height:min(calc(var(--vh) * 70), 622px)"
+            title="NextLat unrolled: the first position feeds its hidden state and the next token into the Next-Latent Predictor, whose guess is compared with the next position hidden state"></iframe>
+    <div class="fig-cap">Diagram from the original talk slides, animated</div>
+  </div>
+</section>
+
+<section class="slide" data-section="method">
+  <div class="kicker green anim">Unrolled</div>
+  <h2 class="anim d1">Next-Latent Prediction across <span class="c-green">3 token positions</span></h2>
+  <div class="fig-frame tall anim d2">
+    <iframe class="deck-anim" id="anim-unrolled-nextlat3" data-anim-id="unrolled-nextlat3" data-anim-total="3"
+            data-src="assets/anim-unrolled-nextlat3.html?v=2ce28618&amp;pause&amp;id=unrolled-nextlat3" style="height:min(calc(var(--vh) * 70), 622px)"
+            title="NextLat unrolled over several positions: every position feeds its hidden state and the next token into a Next-Latent Predictor in parallel"></iframe>
+    <div class="fig-cap">Diagram from the original talk slides, animated</div>
+  </div>
+</section>
+
+<section class="slide" data-section="method">
+  <div class="kicker green anim">Unrolled</div>
+  <h2 class="anim d1">Chaining the predictor: <span class="c-green">two steps ahead</span></h2>
+  <div class="fig-frame tall anim d2">
+    <iframe class="deck-anim" id="anim-unrolled-nextlat2" data-anim-id="unrolled-nextlat2" data-anim-total="4"
+            data-src="assets/anim-unrolled-nextlat2.html?v=5501f3f5&amp;pause&amp;id=unrolled-nextlat2" style="height:min(calc(var(--vh) * 70), 622px)"
+            title="NextLat unrolled: each predicted latent splits at the next position, one copy compared there and one fed back into the next predictor to predict two positions ahead"></iframe>
+    <div class="fig-cap">Diagram from the original talk slides, animated</div>
+  </div>
+  <aside class="notes">New slide, not in the original talk. With n=2 the predicted latent h-hat_{t+1} is fed back into the same predictor together with x_{t+2}, giving h-hat_{t+2}; each real h_{t+2} is therefore compared with a one-step guess (from h_{t+1}) and a two-step guess (from h-hat_{t+1}). The two do not depend on each other, so they run in parallel. Check against Section 3 of the paper.</aside>
+</section>
+
+<section class="slide" data-section="method" id="slide-objective">
+  <div class="kicker green anim">Section 3.2 · Training objective</div>
+  <h2 class="anim d1">One loss, three terms: <span class="c-green">tokens, latents</span> and a KL check</h2>
+  <div class="math-box anim d1"><span class="mono">L = L<sub>next-token</sub> + λ<sub>next-h</sub> · L<sub>next-h</sub> + λ<sub>KL</sub> · L<sub>KL</sub></span></div>
+  <div class="card-grid cols-3 anim d2" style="margin-top:14px">
+    <div class="card tagged blue">
+      <span class="tag-label">Term 1 · Unchanged</span>
+      <h3>Next-token cross-entropy</h3>
+      <p><code>−log p<sub>θ</sub>(X<sub>t+1</sub> | h<sub>t</sub>)</code>. Standard training of the transformer and output head.</p>
+    </div>
+    <div class="card tagged green">
+      <span class="tag-label">Term 2 · New</span>
+      <h3>Predict the next hidden state</h3>
+      <p><code>SmoothL1(sg[h<sub>t+i</sub>], ĥ<sub>t+i</sub>)</code>, averaged over the <code>d</code> rollout steps. <code>ĥ<sub>t+d</sub> = p<sub>ψ</sub>(h<sub>t</sub>, X<sub>t+1:t+d</sub>)</code> uses teacher-forced tokens, and <code>sg</code> (stop-gradient) keeps the target fixed.</p>
+    </div>
+    <div class="card tagged amber">
+      <span class="tag-label">Term 3 · New</span>
+      <h3>KL in token space</h3>
+      <p>Matches the token distribution decoded from <code>ĥ</code> to the one decoded from the true <code>h</code>, through a <b>frozen</b> output head. It works like distillation and keeps <code>ĥ</code> meaningful.</p>
+    </div>
+  </div>
+  <div class="fine-print green anim d3"><span class="fp-tag">At inference</span>The transformer decodes on its own. <code>p<sub>ψ</sub></code> (a simple MLP in the paper) shapes the representations during training, and is reused only for self-speculative drafting.</div>
+  <aside class="notes"><h4>Details</h4><ul><li>Equation 5 in the paper; Algorithm 1 gives PyTorch-style pseudocode.</li><li>Belief-state convergence already holds for d = 1; multi-step supervision (d &gt; 1) only adds learning signal.</li><li>The stop-gradient is a design choice the paper supports with small ablations (Section D).</li></ul></aside>
+</section>
+
+<section class="slide" data-section="method" id="slide-belief">
+  <div class="kicker green anim">Section 3.1 · Theory</div>
+  <h2 class="anim d1">Two consistency conditions force <span class="c-green">h<sub>t</sub> to be a belief state</span></h2>
+  <div class="split equal anim d2" style="align-items:start">
+    <div>
+      <div class="fine-print blue"><span class="fp-tag">Belief state</span>A summary <code>b<sub>t</sub> = g(X<sub>1:t</sub>)</code> of the history that is a <b>sufficient statistic</b> for predicting the future: knowing <code>b<sub>t</sub></code> tells you as much about <code>X<sub>t+1:T</sub></code> as the full history does.</div>
+      <div class="fine-print red" style="margin-top:12px"><span class="fp-tag">Why next-token alone is not enough</span>Self-attention can look up any past token, so nothing forces <code>h<sub>t</sub></code> to compress the past. Next-token training alone does not guarantee a belief state.</div>
+    </div>
+    <div>
+      <ul class="clean green">
+        <li><b>Next-token consistency:</b> <code>p<sub>θ</sub>(X<sub>t+1</sub> | h<sub>t</sub>) = P(X<sub>t+1</sub> | X<sub>1:t</sub>)</code></li>
+        <li><b>Transition consistency:</b> <code>p<sub>ψ</sub>(h<sub>t+1</sub> | h<sub>t</sub>, X<sub>t+1</sub>) = P(h<sub>t+1</sub> | X<sub>1:t+1</sub>)</code></li>
+        <li>If both hold, <code>h<sub>t</sub></code> <b>must be a belief state</b>, because the future can be decoded from it recursively:</li>
+      </ul>
+      <div class="math-box" style="margin-top:10px"><span class="mono">h<sub>t</sub> → X<sub>t+1</sub> → h<sub>t+1</sub> → X<sub>t+2</sub> → h<sub>t+2</sub> → …</span></div>
+    </div>
+  </div>
+  <p class="slide-ref anim d3" style="text-align:center">Theorem 3.2 is for an <b>idealized</b> model that optimizes both objectives perfectly. Source: <a href="https://arxiv.org/abs/2511.05963" target="_blank" rel="noopener">Teoh et al. (2025), Sec. 3 ↗</a></p>
+  <aside class="notes"><h4>Notes</h4><ul><li>Definition 3.1 and Theorem 3.2 in the paper; the proof is by backward induction (Section B).</li><li>The remark that next-token prediction alone does not guarantee belief states cites Theorem 3 in Hu et al. (2025), the Belief State Transformer paper.</li></ul></aside>
+</section>
+
+<section class="slide" id="slide-worldmodels" data-section="outlook">
+  <div class="kicker amber anim">Another view</div>
+  <h2 class="anim d1">NextLat fits the <span class="c-amber">world-model</span> recipe</h2>
+  <div class="split equal anim d2" style="align-items:start">
+    <ul class="clean">
+      <li>Another school of thought in representation learning is <b>world models</b></li>
+      <li>Take the <b>current state plus an action</b>, then predict the <b>future state</b>
+        <ul class="clean" style="margin-top:6px"><li>The model learns to model the dynamics of the world</li></ul></li>
+    </ul>
+    <div class="fine-print green"><span class="fp-tag">NextLat fits this model too</span>
+      <ul class="clean green" style="margin-top:6px">
+        <li>Current token’s <b>latent</b> is the current <b>world state</b></li>
+        <li>The <b>next token</b> being added is the <b>action</b></li>
+        <li>The future state is the <b>next token’s latent</b></li>
+      </ul></div>
+  </div>
+</section>
+
+<section class="slide" data-section="outlook" id="slide-manhattan">
+  <div class="kicker green anim">Section 4.1 · World modeling · Table 1, Fig. 3</div>
+  <h2 class="anim d1">Manhattan taxi rides: NextLat’s latents are <span class="c-green">3× more compact</span> and generalize better</h2>
+  <div class="fig-frame anim d2" style="margin-bottom:12px">
+    <a class="fig-src" href="https://arxiv.org/abs/2511.05963" target="_blank" rel="noopener">From Teoh et al. 2025 ↗</a>
+    <img src="assets/fig3-manhattan-maps.png" alt="Fig. 3: maps reconstructed from GPT, MTP, JTP and NextLat; NextLat's map has the fewest inconsistent (red) edges" style="max-height:min(calc(var(--vh) * 26), 230px)">
+    <div class="fig-cap"><b>Source:</b> <a href="https://arxiv.org/abs/2511.05963" target="_blank" rel="noopener">Teoh et al. (2025), Fig. 3 ↗</a> — internal maps reconstructed from each model; red edges are inconsistencies with the true street map</div>
+  </div>
+  <div class="anim d2"><table class="mini-table "><thead><tr><th>Model</th><th>Valid trajectories ↑</th><th>Sequence compression ↑</th><th>Effective latent rank ↓</th><th>Detour robustness ↑</th></tr></thead><tbody><tr><td>GPT</td><td>97.0%</td><td>0.65</td><td>160.1</td><td>85.0%</td></tr><tr><td>MTP</td><td>98.1%</td><td>0.64</td><td>57.7</td><td>95.0%</td></tr><tr><td>JTP</td><td>97.1%</td><td>0.32</td><td>215.8</td><td>87.0%</td></tr><tr class="highlight"><td><b>NextLat</b></td><td><b class="c-green">98.7%</b></td><td><b class="c-green">0.71</b></td><td><b class="c-green">52.7</b></td><td><b class="c-green">95.0%</b></td></tr></tbody></table></div>
+  <aside class="notes"><h4>Setup and caveats</h4><ul><li>Random Manhattan traversals from Vafa et al. (2024): 91M sequences, 4.7B tokens, 6 epochs; horizon d = 8 for MTP, JTP and NextLat. BST excluded for cost.</li><li>All models score 100% on the next-token test, so next-token accuracy cannot separate them.</li><li>Valid trajectories and detour robustness use out-of-distribution pickup-dropoff pairs; for detours, 75% of top-1 predictions are replaced by random legal turns.</li><li>The true graph has 4,580 intersections and 9,846 edges. MTP ties NextLat on detour robustness (95.0%) and is close on rank.</li></ul></aside>
+</section>
+
+<section class="slide" data-section="outlook" id="slide-planning">
+  <div class="kicker green anim">Sections 4.2–4.3 · Reasoning and planning · Fig. 4–6</div>
+  <h2 class="anim d1">NextLat plans better: Countdown <span class="c-green">54.8% at horizon 1</span>, Path-Star near 100%</h2>
+  <div class="split equal anim d2" style="align-items:start">
+    <div>
+      <h3 style="margin-bottom:8px">Countdown accuracy (%), Fig. 4</h3><table class="mini-table "><thead><tr><th>Model</th><th>d = 1</th><th>d = 4</th><th>d = 8</th></tr></thead><tbody><tr><td>GPT (no horizon)</td><td>33.1</td><td>–</td><td>–</td></tr><tr><td>BST (no horizon)</td><td>42.3</td><td>–</td><td>–</td></tr><tr><td>MTP</td><td>39.2</td><td>49.7</td><td>57.3</td></tr><tr><td>JTP</td><td>39.0</td><td>49.4</td><td>55.0</td></tr><tr class="highlight"><td><b>NextLat</b></td><td><b class="c-green">54.8</b></td><td><b class="c-green">57.6</b></td><td><b class="c-green">58.7</b></td></tr></tbody></table>
+      <p style="margin-top:8px;font-size:.85em">GPT and BST have no horizon; their single score is shown under d = 1.</p>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div class="card tagged green"><span class="tag-label">Path-Star graph · Fig. 6</span>
+        <h3>≈100% solve rate on all three graphs</h3>
+        <p>G<sub>2,10</sub>, G<sub>5,5</sub> and G<sub>7,7</sub>. BST solves the first two but fails at G<sub>7,7</sub>; GPT, MTP and JTP struggle.</p></div>
+      <div class="card tagged amber"><span class="tag-label">Countdown · Fig. 5</span>
+        <h3>Errors pile up in the last equation</h3>
+        <p>Models cannot revise earlier missteps. With d = 1, NextLat’s final-equation validity is 54.8%, vs 42.3% for the next best baseline.</p></div>
+    </div>
+  </div>
+  <p class="slide-ref anim d3" style="text-align:center">Source: <a href="https://arxiv.org/abs/2511.05963" target="_blank" rel="noopener">Teoh et al. (2025), Sec. 4.2–4.3 ↗</a></p>
+  <aside class="notes"><h4>Setup</h4><ul><li>Countdown: 500k training problems, targets 10 to 100 with 10% held out as out-of-distribution, eight pause tokens after the target; 10k test problems, three seeds.</li><li>Path-Star: 200k training samples, horizon d = ℓ − 2 for MTP, JTP and NextLat, five seeds per baseline.</li><li>The d = 1 comparison is the cleanest: NextLat beats MTP and JTP at the same horizon.</li></ul></aside>
+</section>
+
+<section class="slide" data-section="outlook" id="slide-language">
+  <div class="kicker amber anim">Section 4.4 · Language modeling · Tables 2–3, Fig. 9</div>
+  <h2 class="anim d1">At 1.3B, quality is <span class="c-amber">about on par</span>, but self-speculative decoding is <span class="c-green">up to 3.3× faster</span></h2>
+  <div class="split equal anim d2" style="align-items:start">
+    <div>
+      <h3 style="margin-bottom:8px">Pretraining quality (Table 2)</h3><table class="mini-table "><thead><tr><th>Model</th><th>FW-Edu ppl ↓</th><th>Avg. acc. (%) ↑</th></tr></thead><tbody><tr><td>GPT</td><td>10.52</td><td>58.82</td></tr><tr><td>MTP (d=1)</td><td>10.90</td><td>58.76</td></tr><tr><td>JTP (d=1)</td><td>11.08</td><td>58.83</td></tr><tr><td><b>NextLat (d=1)</b></td><td>10.83</td><td>58.79</td></tr><tr><td>MTP (d=2)</td><td>11.00</td><td>58.69</td></tr><tr><td>JTP (d=2)</td><td>11.18</td><td>58.63</td></tr><tr><td><b>NextLat (d=2)</b></td><td>10.88</td><td><b class="c-green">59.21</b></td></tr></tbody></table>
+    </div>
+    <div>
+      <h3 style="margin-bottom:8px">Speedup on Wikipedia, d = 2 (Table 3)</h3>
+      <div class="stat-strip" style="grid-template-columns:repeat(3,1fr)">
+        <div class="stat-box"><div class="big">3.21×</div><div class="lbl">NextLat</div></div>
+        <div class="stat-box blue"><div class="big">1.88×</div><div class="lbl">JTP</div></div>
+        <div class="stat-box red"><div class="big">1.68×</div><div class="lbl">MTP</div></div>
+      </div>
+      <div class="fine-print"><span class="fp-tag">Read with care</span>NextLat’s speedup is the best over draft lengths 2–10, while MTP and JTP draft within their training horizon. Accuracy gains are modest and not consistent across tasks.</div>
+    </div>
+  </div>
+  <p class="slide-ref anim d3" style="text-align:center">1.3B models, 100B FineWeb-Edu tokens. Source: <a href="https://arxiv.org/abs/2511.05963" target="_blank" rel="noopener">Teoh et al. (2025), Sec. 4.4 ↗</a></p>
+  <aside class="notes"><h4>Details</h4><ul><li>Table 2 averages 11 benchmarks (perplexity on FineWeb-Edu, Wikitext, LAMBADA, plus zero-shot accuracy tasks); only FineWeb-Edu perplexity and the average are shown.</li><li>The paper’s peak speedup is 3.3× (Books, d = 2: 3.32×). Accepted tokens per drafting step for NextLat (4.59 on Wikipedia at d = 2) far exceed the training horizon.</li><li>The paper also notes NextLat preserves next-token perplexity better than MTP and JTP.</li></ul></aside>
+</section>
+
+<section class="slide" data-section="outlook" id="slide-limits">
+  <div class="kicker red anim">Section 6 · Limitations</div>
+  <h2 class="anim d1">Where the cracks still are (<span class="c-red">what’s NOT solved</span>)</h2>
+  <div class="card-grid cols-3 anim d2 big-tags">
+    <div class="card tagged blue">
+      <span class="tag-label">Boundary 1 · Scale</span>
+      <h3>Largest model: 1.3B parameters</h3>
+      <p>Language-model gains are modest and inconsistent across tasks. It is unclear whether multi-step supervision and the KL term are needed at larger scale.</p>
+    </div>
+    <div class="card tagged amber">
+      <span class="tag-label">Boundary 2 · Design space</span>
+      <h3>Only a simple MLP was tried</h3>
+      <p>The loss design (stop-gradient, KL, Smooth L1) rests on small-scale ablations, and the width of the MLP’s hidden layers, a bottleneck on belief-state capacity, is unstudied.</p>
+    </div>
+    <div class="card tagged red">
+      <span class="tag-label">Boundary 3 · Optimization and analysis</span>
+      <h3>Sensitive to optimization</h3>
+      <p>The paper notes quirks such as the Smooth-L1 loss rising during training. The structure of the learned representations is not analyzed, and adaptive draft lengths are unexplored.</p>
+    </div>
+  </div>
+  <div class="fine-print green anim d3" style="margin-top:12px"><span class="fp-tag">Authors’ next steps</span>Fine-tune pretrained transformers with NextLat, test it for RL post-training, and try richer or hierarchical latent architectures.</div>
+  <p class="slide-ref anim d3" style="text-align:center">Source: <a href="https://arxiv.org/abs/2511.05963" target="_blank" rel="noopener">Teoh et al. (2025), Sec. 6 ↗</a></p>
+  <aside class="notes"><h4>Keeping it grounded</h4><p>These limits are the authors’ own (Section 6). The slide on language modeling is the most direct evidence on scale; everything else is small-scale.</p></aside>
+</section>
+
+<section class="slide" data-section="outlook">
+  <div class="kicker red anim">Conclusion</div>
+  <h2 class="anim d1">Interesting signal at no material cost, but <span class="c-red">small-scale evidence</span></h2>
+  <div class="card-grid cols-3 anim d2 big-tags">
+    <div class="card tagged green">
+      <span class="tag-label">What it offers</span>
+      <h3>Latent supervision for free</h3>
+      <p>NextLat introduces an interesting latent supervision signal without adding any material compute or hurting parallelization.</p>
+      <p style="margin-top:8px">They also introduce a variable-length speculative decoding use case.</p>
+    </div>
+    <div class="card tagged amber">
+      <span class="tag-label">Evidence so far</span>
+      <h3>Promising, small scale</h3>
+      <p>NextLat shows promising results in small scale experiments.</p>
+      <p style="margin-top:8px">The largest LLM trained is only <b>1.3B</b> parameters.</p>
+    </div>
+    <div class="card tagged blue">
+      <span class="tag-label">Open question</span>
+      <h3>Best predictor design</h3>
+      <p>They haven’t yet experimented with the best design for predicting the next latent. All they’ve tried is a simple MLP.</p>
+      <p style="margin-top:8px">Details of the MLP predictor, smooth L1 and KL losses, etc. have been omitted here.</p>
+    </div>
+  </div>
+  <p class="slide-ref anim d3" style="text-align:center">Code: <a href="https://github.com/JaydenTeoh/NextLat" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">https://github.com/JaydenTeoh/NextLat</a></p>
+</section>
+
+<section class="slide" data-section="outlook">
+  <div class="kicker amber anim">References</div>
+  <h2 class="anim d1">References</h2>
+  <ul class="clean anim d2"><li><b>Conditional Image Generation with PixelCNN Decoders</b><br><span class="mono">Aaron van den Oord, et al. (2016)</span> · <a href="https://arxiv.org/abs/1606.05328" target="_blank" rel="noopener" style="color:inherit">https://arxiv.org/abs/1606.05328</a></li><li><b>Masked Autoencoders Are Scalable Vision Learners</b><br><span class="mono">Kaiming He, et al. (2021)</span> · <a href="https://arxiv.org/abs/2111.06377" target="_blank" rel="noopener" style="color:inherit">https://arxiv.org/abs/2111.06377</a></li><li><b>A Simple Framework for Contrastive Learning of Visual Representations</b><br><span class="mono">Ting Chen, et al. (2020)</span> · <a href="https://arxiv.org/abs/2002.05709" target="_blank" rel="noopener" style="color:inherit">https://arxiv.org/abs/2002.05709</a></li><li><b>Self-Supervised Learning from Images with a Joint-Embedding Predictive Architecture</b><br><span class="mono">Mahmoud Assran, et al. (2023)</span> · <a href="https://arxiv.org/abs/2301.08243" target="_blank" rel="noopener" style="color:inherit">https://arxiv.org/abs/2301.08243</a></li><li><b>Emerging Properties in Self-Supervised Vision Transformers</b><br><span class="mono">Mathilde Caron, et al. (2021)</span> · <a href="https://arxiv.org/abs/2104.14294" target="_blank" rel="noopener" style="color:inherit">https://arxiv.org/abs/2104.14294</a></li><li><b>DINOv3</b><br><span class="mono">Oriane Siméoni, et al. (2025)</span> · <a href="https://arxiv.org/abs/2508.10104" target="_blank" rel="noopener" style="color:inherit">https://arxiv.org/abs/2508.10104</a></li></ul>
+  <p class="slide-ref anim d3">Paper: <a href="https://arxiv.org/abs/2511.05963" target="_blank" rel="noopener" style="color:inherit;text-decoration:underline">Next-Latent Prediction Transformers Learn Compact World Models · arxiv.org/abs/2511.05963</a></p>
+</section>
+
+</main>
+
+<script>
+// ===========================================================================
+// 0. LANGUAGE ENGINE (EN default, PL via assets/i18n-pl.js; toggle with L or the button)
+// ===========================================================================
+const DECK_NAME = (document.querySelector('meta[name="deck-name"]') || {}).content || document.title;
+const UI = {
+  en: {
+    glossary: '📖 Glossary (G)', notes: '🎤 Notes (N)', dark: '🌙 Dark', light: '☀️ Light', lang: '🇵🇱 PL',
+    modeTalk: '🎯 Talk (M)', modeFull: '📄 Full (M)',
+    search: 'Search terms…', noNotes: 'No speaker notes for this slide.', end: '— end of deck —',
+    next: 'NEXT →', elapsed: 'Elapsed', clock: 'Clock', loading: 'Loading…', presenterTitle: '🎤 Presenter Notes — ' + DECK_NAME,
+    pill: (i, t) => `Step ${i} / ${t} · Press → for next step · Shift+→ skip slide`,
+    replay: '↻ Replay', step: 'step', slide: 'Slide',
+    sections: { setup: 'intro', images: 'image models', method: 'NextLat', outlook: 'results & wrap-up' }   // one entry per data-section value, in deck order
+  },
+  pl: {
+    glossary: '📖 Słowniczek (G)', notes: '🎤 Notatki (N)', dark: '🌙 Ciemny', light: '☀️ Jasny', lang: '🇬🇧 EN',
+    modeTalk: '🎯 Prezentacja (M)', modeFull: '📄 Pełny (M)',
+    search: 'Szukaj haseł…', noNotes: 'Brak notatek prelegenta dla tego slajdu.', end: '— koniec prezentacji —',
+    next: 'DALEJ →', elapsed: 'Czas', clock: 'Zegar', loading: 'Ładowanie…', presenterTitle: '🎤 Notatki prelegenta — ' + DECK_NAME,
+    pill: (i, t) => `Krok ${i} / ${t} · → następny krok · Shift+→ pomiń slajd`,
+    replay: '↻ Powtórz', step: 'krok', slide: 'Slajd',
+    sections: { setup: 'start', images: 'obrazy', method: 'NextLat', outlook: 'podsumowanie' }
+  }
+};
+let LANG = new URLSearchParams(window.location.search).get('lang')
+  || localStorage.getItem('prh-lang')
+  || 'en';
+if (LANG !== 'pl') LANG = 'en';
+const PL = window.PL_DECK || {};
+const i18nEls = Array.from(document.querySelectorAll('[data-i18n]'));
+i18nEls.forEach(el => { el._en = el.innerHTML; });
+
+const ANIM_SRC = {};   // iframe id -> base src (e.g. assets/foo.html?pause)
+document.querySelectorAll('iframe[id]').forEach(f => { if (f.dataset.animTotal && !f.dataset.src) f.dataset.src = f.getAttribute('src') || ''; ANIM_SRC[f.id] = f.dataset.src || f.getAttribute('src'); });
+
+// ===========================================================================
+// 1. THEME ENGINE (Warm Light default + Dark toggle via T key or button)
+// ===========================================================================
+let currentTheme = new URLSearchParams(window.location.search).get('theme')
+  || localStorage.getItem('prh-theme')
+  || 'light';
+document.documentElement.setAttribute('data-theme', currentTheme);
+
+// Mobile mode: narrow screens, or touch phones held in landscape. Desktop never matches.
+const MOBILE_MQ = window.matchMedia('(max-width: 820px), (pointer: coarse) and (max-height: 500px)');
+function isMobile() { return MOBILE_MQ.matches; }
+document.documentElement.classList.toggle('mobile', isMobile());
+// On mobile the top-bar buttons show only their leading icon ("📖 Glossary (G)" → "📖")
+function chromeLabel(s) { return isMobile() ? s.split(' ')[0] : s; }
+
+function updateThemeButton() {
+  const btn = document.getElementById('theme-toggle');
+  if (btn) btn.textContent = chromeLabel(currentTheme === 'dark' ? UI[LANG].light : UI[LANG].dark);
+}
+function toggleTheme() {
+  currentTheme = currentTheme === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', currentTheme);
+  localStorage.setItem('prh-theme', currentTheme);
+  updateThemeButton();
+  updateModeButton();
+}
+document.getElementById('theme-toggle').addEventListener('click', e => {
+  e.stopPropagation();
+  toggleTheme();
+});
+updateThemeButton();
+
+// ===========================================================================
+// 1b. VIEW MODE ENGINE (Full offline default vs Talk live presentation; M key)
+// ===========================================================================
+let currentMode = new URLSearchParams(window.location.search).get('mode')
+  || localStorage.getItem('prh-mode')
+  || 'full';
+if (currentMode !== 'talk') currentMode = 'full';
+document.documentElement.setAttribute('data-mode', currentMode);
+
+function updateModeButton() {
+  const btn = document.getElementById('mode-toggle');
+  if (btn) btn.textContent = chromeLabel(currentMode === 'talk' ? UI[LANG].modeFull : UI[LANG].modeTalk);
+}
+function setMode(m, fromBroadcast) {
+  currentMode = m === 'talk' ? 'talk' : 'full';
+  document.documentElement.setAttribute('data-mode', currentMode);
+  localStorage.setItem('prh-mode', currentMode);
+  updateModeButton();
+  if (typeof slides !== 'undefined' && typeof current !== 'undefined') setReveal(current, false);
+  if (typeof channel !== 'undefined' && channel && !fromBroadcast) {
+    channel.postMessage({ p: isPresenter, type: 'mode', mode: currentMode });
+  }
+}
+function toggleMode() { setMode(currentMode === 'talk' ? 'full' : 'talk'); }
+document.getElementById('mode-toggle').addEventListener('click', e => {
+  e.stopPropagation();
+  toggleMode();
+});
+updateModeButton();
+
+// ===========================================================================
+// 3. SLIDE NAVIGATION + EMBEDDED ANIMATION SUB-STEP SYNC + PRESENTER MODE
+// ===========================================================================
+const isIframe = window.self !== window.top;
+const isPresenter = new URLSearchParams(window.location.search).get('presenter') === '1';
+const slides = Array.from(document.querySelectorAll('.slide'));
+const totalSlides = slides.length;
+
+// Generic reveal steps: elements with .reveal-step appear one per forward press
+// (elements sharing the same data-reveal-group reveal/hide together in one click)
+function revealEls(i) {
+  const inactive = currentMode === 'talk' ? '.full-only' : '.talk-only';
+  return Array.from(slides[i].querySelectorAll('.reveal-step')).filter(el => !el.closest(inactive) && !el.closest('.pane:not(.on)'));
+}
+function setReveal(i, all) {
+  Array.from(slides[i].querySelectorAll('.reveal-step')).forEach(el => el.classList.toggle('shown', all));
+}
+slides.forEach((_, i) => setReveal(i, false));
+
+// Parts (panes). paneIdx[i] is the visible part of slide i. Stepping order on one slide: reveal steps of the visible
+// part -> next part -> animation steps -> next slide (and the reverse for ←).
+function paneEls(i) { return Array.from(slides[i].querySelectorAll(':scope > .pane')); }
+const paneIdx = slides.map(() => 0);
+let animsReady = false;   // EMBEDDED_ANIMS is defined further down
+const showAllParts = () => document.documentElement.classList.contains('show-parts');
+function showPane(i, k, withReveals) {
+  const ps = paneEls(i);
+  if (!ps.length) return;
+  paneIdx[i] = k;
+  ps.forEach((p, j) => { p.classList.toggle('on', j === k); p.dataset.showLabel = p.dataset.label || ('Part ' + (j + 1)); });
+  ps[k].querySelectorAll('.reveal-step').forEach(el => el.classList.toggle('shown', withReveals));
+  slides[i].querySelectorAll('.part-nav button').forEach((b, j) => { b.classList.toggle('on', j === k); if (j === k) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+  if (animsReady) {   // an animation inside this part restarts at its first step (or ends on its last when we arrive backwards)
+    ps[k].querySelectorAll('iframe[data-anim-total]').forEach(f => {
+      const a = EMBEDDED_ANIMS.find(x => x.iframe === f);
+      if (a) { a.idx = withReveals ? a.total - 1 : 0; updateAnimPill(a); sendAnimCmd(a, 'goto', a.idx); }
+    });
+    if (typeof updateMobileNav === 'function' && i === current) updateMobileNav();
+  }
+  const ind = slides[i].querySelector('.part-ind');
+  if (ind) { const lab = ps[k].dataset.label; ind.textContent = (lab ? lab + ' · ' : '') + (k + 1) + '/' + ps.length; }
+}
+slides.forEach((s, i) => {
+  const ps = paneEls(i);
+  if (!ps.length) return;
+  if (!s.querySelector('.part-ind')) { const h = s.querySelector('h2'); if (h) { const sp = document.createElement('span'); sp.className = 'part-ind'; h.appendChild(sp); } }
+  if (!s.querySelector('.part-nav')) {
+    const h = s.querySelector('h2');
+    if (h) {
+      const nav = document.createElement('span'); nav.className = 'part-nav'; nav.setAttribute('role', 'group'); nav.setAttribute('aria-label', 'Parts');
+      ps.forEach((p, j) => {
+        const b = document.createElement('button'); b.type = 'button';
+        b.title = (p.dataset.label ? p.dataset.label + ' — ' : '') + 'part ' + (j + 1) + ' of ' + ps.length;
+        b.setAttribute('aria-label', b.title);
+        b.addEventListener('click', ev => { ev.stopPropagation(); if (isPresenter || showAllParts()) return; if (j !== paneIdx[i]) showPane(i, j, j < paneIdx[i]); b.blur(); });
+        nav.appendChild(b);
+      });
+      h.appendChild(nav);
+    }
+  }
+  showPane(i, 0, false);
+});
+slides.forEach((s, i) => { s.dataset.n = (i + 1) + ' / ' + totalSlides; });   // printed on every page
+const HAS_PARTS = slides.some((s, i) => paneEls(i).length || s.querySelector('.reveal-step') || [...s.querySelectorAll('iframe[data-anim-total]')].some(f => +f.dataset.animTotal > 1));   // is there anything the All view would add?
+function setParts(on) {
+  document.documentElement.classList.toggle('show-parts', on);
+  const b = document.getElementById('parts-toggle'); if (b) b.setAttribute('aria-pressed', on);
+  slides.forEach(s => { s.scrollTop = 0; });
+  if (animsReady) {   // show-all: every animation shows its finished frame; back to one part: the visible one replays
+    syncFrames();
+    if (on) EMBEDDED_ANIMS.forEach(showStills);
+    else { const a = getAnimForSlide(current); if (a) { a.idx = 0; updateAnimPill(a); sendAnimCmd(a, 'goto', 0); } }
+  }
+}
+if (HAS_PARTS) {
+  const b = document.getElementById('parts-toggle');
+  if (b) { b.hidden = false; b.addEventListener('click', () => setParts(!showAllParts())); }
+  if (new URLSearchParams(location.search).get('parts') === 'all') setParts(true);
+}
+
+// Every <iframe data-anim-total="N" data-anim-id="x"> inside a slide is a stepped animation: the deck forwards
+// → / ← to it (via postMessage) until its last step, then moves to the next slide. See assets/anim-template.html.
+const EMBEDDED_ANIMS = Array.from(document.querySelectorAll('iframe[data-anim-total]')).map(f => ({
+  slideIdx: slides.indexOf(f.closest('.slide')),
+  iframe: f,
+  pillId: null,
+  cmdType: 'anim-cmd',
+  stateType: 'anim-state',
+  keyType: 'anim-key',
+  id: f.dataset.animId || f.id,
+  idx: 0,
+  total: parseInt(f.dataset.animTotal, 10) || 1
+}));
+// An animation only counts while it is on screen: not when it sits in a part (.pane) that is currently hidden.
+function getAnimForSlide(slideIdx) {
+  return EMBEDDED_ANIMS.find(a => a.slideIdx === slideIdx && !(a.iframe && a.iframe.closest('.pane:not(.on)'))) || null;
+}
+animsReady = true;
+
+// Memory: only the animations of the current slide and its two neighbors are loaded; the others are dropped again.
+// location.replace (instead of changing src) keeps these loads out of the browser's Back button.
+let framesOn = false;   // set once the first slide is known
+function loadFrame(a) {
+  if (a.live) return; a.live = true;
+  const f = a.iframe;
+  if (!f.getAttribute('src')) f.src = f.dataset.src;
+  else f.contentWindow.location.replace(new URL(f.dataset.src, document.baseURI).href);
+}
+function dropFrame(a) { if (!a.live) return; a.live = false; a.iframe.contentWindow.location.replace('about:blank'); }
+function syncFrames() {
+  if (!framesOn || isPresenter) return;
+  EMBEDDED_ANIMS.forEach(a => {
+    const near = Math.abs(a.slideIdx - current) <= 1;
+    if (a.busy || a.noStills || (near && !(showAllParts() && a.stills))) loadFrame(a); else dropFrame(a);   // All view: the stills are enough
+  });
+}
+// Get the stills of every animation (for printing the deck), a few at a time.
+async function loadAllStills() {
+  const todo = EMBEDDED_ANIMS.filter(a => !a.stills && !a.noStills);
+  while (todo.length) {
+    const set = todo.splice(0, 4);
+    set.forEach(a => { a.busy = true; if (a.live) showStills(a); else loadFrame(a); });
+    for (let t = 0; t < 80 && set.some(a => !a.stills); t++) await new Promise(r => setTimeout(r, 50));   // at most 4 s
+    set.forEach(a => { a.busy = false; if (!a.stills) a.noStills = true; });   // an older animation page: keep it loaded, showing its last step
+    syncFrames();
+  }
+  EMBEDDED_ANIMS.forEach(a => { if (a.stills) cropStills(a.stills); });
+}
+
+// All view: ask an animation for still pictures of its steps and show them instead of it. An animation page made before
+// this feature does not answer; it then simply stays on its finished last step.
+function showStills(a) {
+  if (isPresenter) return;
+  if (a.stills) { cropStills(a.stills); return; }
+  sendAnimCmd(a, 'end'); sendAnimCmd(a, 'stills');
+}
+function buildStills(a, d) {
+  if (a.stills || !a.iframe) return;
+  const box = document.createElement('div'); box.className = 'still-list';
+  box.innerHTML = d.stills.map(s => `<div class="still"><div class="still-pic">${s.svg}</div><div class="still-cap">${s.caps.map(c => `<div>${d.total > 1 ? `<div class="sl"><i>${c.n}</i>${c.label}</div>` : ''}${c.caption}</div>`).join('')}</div></div>`).join('');
+  a.iframe.after(box); a.iframe.parentNode.classList.add('has-stills'); a.stills = box;
+  cropStills(box); syncFrames();
+}
+function cropStills(box) {   // cut the empty space above and below each picture (needs it on screen to measure)
+  if (!showAllParts()) return;
+  box.querySelectorAll('.still-pic > svg:not([data-cropped])').forEach(s => {
+    const v = s.viewBox.baseVal; let b; try { b = s.getBBox(); } catch (e) { return; }
+    if (!b.height) return;
+    const y0 = Math.max(v.y, b.y - 10), y1 = Math.min(v.y + v.height, b.y + b.height + 10);
+    s.setAttribute('viewBox', `${v.x} ${y0} ${v.width} ${y1 - y0}`); s.setAttribute('data-cropped', '');
+  });
+}
+// Print: always in light colors. The button prints the whole deck; the browser's own command prints what is on screen.
+let themeBeforePrint = null;
+addEventListener('beforeprint', () => { themeBeforePrint = document.documentElement.getAttribute('data-theme'); document.documentElement.setAttribute('data-theme', 'light'); });
+addEventListener('afterprint', () => { if (themeBeforePrint) document.documentElement.setAttribute('data-theme', themeBeforePrint); themeBeforePrint = null; if (!PRINT_DECK) document.documentElement.classList.remove('print-deck'); });
+const PRINT_DECK = new URLSearchParams(location.search).get('print') === 'deck';   // ?print=deck: the browser's print command prints everything
+if (PRINT_DECK) { setParts(true); document.documentElement.classList.add('print-deck'); }
+document.getElementById('print-btn').addEventListener('click', async e => {
+  e.stopPropagation(); e.currentTarget.blur();
+  await loadAllStills();
+  if (document.fonts) await document.fonts.ready;
+  document.documentElement.classList.add('print-deck'); window.print();
+});
+
+let current = 0;
+
+const SECTION_NUMS = Object.fromEntries(Object.keys(UI.en.sections).map((k, i) => [k, String(i).padStart(2, '0')]));
+function sectionLabel(section) {
+  const key = SECTION_NUMS[section] ? section : 'setup';
+  return { num: SECTION_NUMS[key], name: UI[LANG].sections[key] };
+}
+
+function pad(n) { return String(n).padStart(2, '0'); }
+
+function sendAnimCmd(anim, action, index) {
+  if (anim && anim.iframe && anim.iframe.contentWindow) {
+    anim.iframe.contentWindow.postMessage({ type: anim.cmdType, action, index }, '*');
+  }
+}
+
+// Mobile bottom bar: replay only on animation slides; position shows the animation step there
+function updateMobileNav() {
+  const anim = getAnimForSlide(current);
+  document.getElementById('mn-replay').hidden = !anim;
+  document.getElementById('mn-pos').textContent = anim
+    ? `${UI[LANG].step} ${anim.idx + 1}/${anim.total}`
+    : `${pad(current + 1)} / ${pad(totalSlides)}`;
+}
+
+function updateAnimPill(anim) {
+  if (anim && anim.slideIdx === current) updateMobileNav();
+  if (!anim || !anim.pillId) return;
+  const pill = document.getElementById(anim.pillId);
+  if (pill) pill.textContent = UI[LANG].pill(anim.idx + 1, anim.total);
+}
+
+window.addEventListener('message', e => {
+  const d = e.data;
+  if (!d) return;
+  if (d.type === 'anim-ready') {   // an animation finished loading: start it if it is the one on screen
+    const r = EMBEDDED_ANIMS.find(x => x.id === d.id);
+    if (r && (showAllParts() || r.busy)) showStills(r);
+    else if (r && r.slideIdx === current && getAnimForSlide(current) === r) sendAnimCmd(r, 'goto', r.idx);
+    return;
+  }
+  if (d.type === 'anim-stills') { const r = EMBEDDED_ANIMS.find(x => x.id === d.id && x.iframe && x.iframe.contentWindow === e.source); if (r) buildStills(r, d); return; }
+  for (const anim of EMBEDDED_ANIMS) {
+    if (d.type === anim.stateType && (!d.id || d.id === anim.id)) {
+      anim.idx = d.index;
+      anim.total = d.total || anim.total;
+      updateAnimPill(anim);
+      return;
+    }
+    if (d.type === anim.keyType && (!d.id || d.id === anim.id)) {
+      if (d.key === 'ArrowRight') stepForward(Boolean(d.shiftKey));
+      else if (d.key === 'ArrowLeft') stepBackward(Boolean(d.shiftKey));
+      else if (d.key === 't' || d.key === 'T') toggleTheme();
+      else if (d.key === 'n' || d.key === 'N') openPresenter();
+      else if (d.key === 'l' || d.key === 'L') toggleLang();
+      else if (d.key === 'm' || d.key === 'M') toggleMode();
+      else if (d.key === 'g' || d.key === 'G') toggleGlossary();
+      return;
+    }
+  }
+});
+
+function updateChrome() {
+  const slide = slides[current];
+  const section = slide.dataset.section || 'setup';
+  const lbl = sectionLabel(section);
+  document.querySelector('#topbar .section-marker').innerHTML =
+    `<span class="num">${lbl.num}</span> ${lbl.name}`;
+  document.querySelector('#topbar .counter').innerHTML =
+    `<span class="cur">${pad(current + 1)}</span> / ${pad(totalSlides)}<span class="caret">▾</span>`;
+  document.getElementById('progress').style.width =
+    ((current / Math.max(totalSlides - 1, 1)) * 100) + '%';
+  updateMobileNav();
+  updateSlideQr();
+}
+
+const channel = ('BroadcastChannel' in window) ? new BroadcastChannel('deck:' + location.pathname) : null;
+let suppressBroadcast = false;
+let presenterStart = null;
+
+function goTo(n) {
+  if (n < 0 || n >= totalSlides || n === current) return;
+  const prev = current;
+  slides[prev].classList.remove('active');
+  slides[prev].classList.add('exiting');
+  current = n;
+  slides[current].classList.add('active');
+  setTimeout(() => slides[prev].classList.remove('exiting'), 360);
+  slides[current].scrollTop = 0;
+
+  setReveal(current, prev > current);
+  { const ps = paneEls(current), stepBack = current === prev - 1;   // only a single step back lands on the last part; jumps start at part 1
+    if (ps.length) showPane(current, stepBack ? ps.length - 1 : 0, stepBack); }
+
+  syncFrames();
+  const activeAnim = getAnimForSlide(current);
+  if (showAllParts() && !isPresenter) {
+    EMBEDDED_ANIMS.filter(a => a.slideIdx === current).forEach(showStills);
+  } else if (activeAnim && !isPresenter) {
+    const startStep = prev < current ? 0 : (activeAnim.total - 1);
+    activeAnim.idx = startStep;
+    updateAnimPill(activeAnim);
+    sendAnimCmd(activeAnim, 'goto', startStep);
+  }
+
+  updateChrome();
+  if (history.replaceState) history.replaceState(null, '', '#' + (current + 1));
+  if (channel && !suppressBroadcast) channel.postMessage({ p: isPresenter, type: 'goto', slide: current });
+  renderPresenter();
+}
+
+function stepForward(skipSubsteps = false) {
+  if (!isPresenter && !skipSubsteps && !showAllParts()) {
+    const els = revealEls(current);
+    const hidden = els.find(el => !el.classList.contains('shown'));
+    if (hidden) {
+      const grp = hidden.dataset.revealGroup;
+      if (grp) els.filter(el => el.dataset.revealGroup === grp).forEach(el => el.classList.add('shown'));
+      else hidden.classList.add('shown');
+      return;
+    }
+  }
+  const activeAnim = getAnimForSlide(current);
+  if (!isPresenter && !skipSubsteps && !showAllParts() && activeAnim && activeAnim.idx < activeAnim.total - 1) {
+    activeAnim.idx += 1;
+    updateAnimPill(activeAnim);
+    sendAnimCmd(activeAnim, 'goto', activeAnim.idx);
+    return;
+  }
+  if (!isPresenter && !skipSubsteps && !showAllParts()) {
+    const ps = paneEls(current);
+    if (ps.length && paneIdx[current] < ps.length - 1) { showPane(current, paneIdx[current] + 1, false); return; }
+  }
+  goTo(current + 1);
+}
+
+function stepBackward(skipSubsteps = false) {
+  if (!isPresenter && !skipSubsteps && !showAllParts()) {
+    const els = revealEls(current);
+    const shown = els.filter(el => el.classList.contains('shown')).pop();
+    if (shown) {
+      const grp = shown.dataset.revealGroup;
+      if (grp) els.filter(el => el.dataset.revealGroup === grp).forEach(el => el.classList.remove('shown'));
+      else shown.classList.remove('shown');
+      return;
+    }
+  }
+  const activeAnim = getAnimForSlide(current);
+  if (!isPresenter && !skipSubsteps && !showAllParts() && activeAnim && activeAnim.idx > 0) {
+    activeAnim.idx -= 1;
+    updateAnimPill(activeAnim);
+    sendAnimCmd(activeAnim, 'goto', activeAnim.idx);
+    return;
+  }
+  if (!isPresenter && !skipSubsteps && !showAllParts()) {
+    const ps = paneEls(current);
+    if (ps.length && paneIdx[current] > 0) { showPane(current, paneIdx[current] - 1, true); return; }
+  }
+  goTo(current - 1);
+}
+
+
+// ---- Slide menu: click the counter (or press S) to list every slide and jump to one ----
+const slideMenuEl = document.createElement('div');
+slideMenuEl.id = 'slide-menu';
+slideMenuEl.innerHTML = '<div class="sm-backdrop"></div><div class="sm-panel" role="listbox" aria-label="Slides"></div>';
+document.body.appendChild(slideMenuEl);
+const smPanel = slideMenuEl.querySelector('.sm-panel');
+let smSel = 0;
+function slideTitle(s) {
+  const h = s.querySelector('h2') || s.querySelector('h1');
+  if (!h) return 'Slide';
+  const c = h.cloneNode(true); c.querySelectorAll('.part-ind, .part-nav').forEach(x => x.remove());
+  return c.textContent.replace(/\s+/g, ' ').trim() || 'Slide';
+}
+function buildSlideMenu() {
+  let html = '', lastSec = null;
+  slides.forEach((s, i) => {
+    const sec = s.dataset.section || 'setup';
+    if (sec !== lastSec) { const l = sectionLabel(sec); html += `<div class="sm-sec">${l.num} ${l.name}</div>`; lastSec = sec; }
+    const np = paneEls(i).length;
+    html += `<button type="button" class="sm-item${i === current ? ' cur' : ''}" data-i="${i}" role="option"><span class="n">${i + 1}</span><span>${slideTitle(s).replace(/</g, '&lt;')}</span>${np ? `<span class="parts">${np} parts</span>` : ''}</button>`;
+  });
+  smPanel.innerHTML = html;
+}
+const slideMenuOpen = () => slideMenuEl.classList.contains('open');
+function selectMenuItem(i, scroll) {
+  smSel = Math.max(0, Math.min(totalSlides - 1, i));
+  smPanel.querySelectorAll('.sm-item').forEach(b => b.classList.toggle('sel', +b.dataset.i === smSel));
+  if (scroll) { const el = smPanel.querySelector('.sm-item.sel'); if (el) el.scrollIntoView({ block: 'nearest' }); }
+}
+function toggleSlideMenu(force) {
+  const open = force === undefined ? !slideMenuOpen() : force;
+  if (open === slideMenuOpen()) return;
+  if (open) {
+    buildSlideMenu();
+    const tb = document.getElementById('topbar').getBoundingClientRect();
+    smPanel.style.top = (tb.bottom + 6) + 'px';
+    slideMenuEl.classList.add('open');
+    selectMenuItem(current, false);
+    const cur = smPanel.querySelector('.sm-item.cur'); if (cur) cur.scrollIntoView({ block: 'center' });
+  } else {
+    slideMenuEl.classList.remove('open');
+  }
+}
+slideMenuEl.querySelector('.sm-backdrop').addEventListener('click', () => toggleSlideMenu(false));
+smPanel.addEventListener('click', e => {
+  const b = e.target.closest('.sm-item'); if (!b) return;
+  toggleSlideMenu(false); goTo(+b.dataset.i);
+});
+smPanel.addEventListener('mousemove', e => { const b = e.target.closest('.sm-item'); if (b && +b.dataset.i !== smSel) selectMenuItem(+b.dataset.i, false); });
+if (!isIframe && !isPresenter) document.querySelector('#topbar .counter').addEventListener('click', () => toggleSlideMenu());
+document.addEventListener('keydown', e => {
+  if (isIframe || isPresenter || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (slideMenuOpen()) {
+    if (e.key === 'Escape' || e.key === 's' || e.key === 'S') toggleSlideMenu(false);
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') selectMenuItem(smSel + 1, true);
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') selectMenuItem(smSel - 1, true);
+    else if (e.key === 'Home') selectMenuItem(0, true);
+    else if (e.key === 'End') selectMenuItem(totalSlides - 1, true);
+    else if (e.key === 'Enter') { const i = smSel; toggleSlideMenu(false); goTo(i); }
+    e.preventDefault(); e.stopImmediatePropagation();
+    return;
+  }
+  if ((e.key === 's' || e.key === 'S') && !glossaryOpen()) { e.preventDefault(); toggleSlideMenu(true); }
+}, true);
+
+// ---- Glossary ----
+const glossaryEl = document.getElementById('glossary');
+function glossaryOpen() { return glossaryEl.classList.contains('open'); }
+function toggleGlossary(force) {
+  const open = force === undefined ? !glossaryOpen() : force;
+  glossaryEl.classList.toggle('open', open);
+  if (open) { const q = document.getElementById('g-search'); q.focus(); q.select(); }
+  else document.activeElement && document.activeElement.blur();
+}
+document.getElementById('glossary-btn').addEventListener('click', () => toggleGlossary());
+glossaryEl.querySelector('.g-backdrop').addEventListener('click', () => toggleGlossary(false));
+glossaryEl.querySelector('.g-close').addEventListener('click', () => toggleGlossary(false));
+document.getElementById('g-search').addEventListener('input', e => {
+  const q = e.target.value.trim().toLowerCase();
+  let shown = 0;
+  glossaryEl.querySelectorAll('.g-item').forEach(it => {
+    const hit = !q || it.textContent.toLowerCase().includes(q);
+    it.style.display = hit ? '' : 'none';
+    if (hit) shown++;
+  });
+  glossaryEl.querySelector('.g-empty').style.display = shown ? 'none' : 'block';
+});
+glossaryEl.querySelectorAll('.g-goto').forEach(b => b.addEventListener('click', () => {
+  const g = b.dataset.goto;
+  const idx = /^\d+$/.test(g) ? parseInt(g, 10) - 1 : slides.findIndex(s => s.id === g);
+  toggleGlossary(false);
+  if (idx >= 0) goTo(idx);
+}));
+
+document.addEventListener('keydown', e => {
+  if (isIframe || isPresenter) return;
+  if (glossaryOpen()) {
+    if (e.key === 'Escape') { e.preventDefault(); toggleGlossary(false); }
+    e.stopImmediatePropagation();   // block slide navigation while open
+    return;
+  }
+  if ((e.key === 'g' || e.key === 'G') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    e.preventDefault();
+    toggleGlossary(true);
+  }
+}, true);
+
+document.addEventListener('keydown', e => {
+  if (isIframe) return;
+  if (showAllParts() && !isPresenter && ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp'].includes(e.key)) {   // All view: read down the slide first
+    const s = slides[current], down = e.key.endsWith('Down'), room = down ? s.scrollTop + s.clientHeight < s.scrollHeight - 4 : s.scrollTop > 0;
+    if (room || e.key.startsWith('Arrow')) { e.preventDefault(); s.scrollBy({ top: (down ? 1 : -1) * (e.key.startsWith('Page') ? s.clientHeight * .85 : 110), behavior: 'smooth' }); return; }
+  }
+  if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+    e.preventDefault();
+    stepForward(e.shiftKey);
+  } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+    e.preventDefault();
+    stepBackward(e.shiftKey);
+  } else if (e.key === 'Home') {
+    e.preventDefault();
+    goTo(0);
+  } else if (e.key === 'End') {
+    e.preventDefault();
+    goTo(totalSlides - 1);
+  } else if (e.key === 't' || e.key === 'T') {
+    toggleTheme();
+  } else if (e.key === 'l' || e.key === 'L') {
+    toggleLang();
+  } else if (e.key === 'm' || e.key === 'M') {
+    toggleMode();
+  } else if (e.key === 'n' || e.key === 'N') {
+    e.preventDefault();
+    openPresenter();
+  } else if ((e.key === 'p' || e.key === 'P') && HAS_PARTS && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    setParts(!showAllParts());
+  } else if (e.key === 'q' || e.key === 'Q') {
+    toggleQr();
+  } else if (e.key === 'Escape') {
+    toggleQr(false);
+  }
+});
+
+document.addEventListener('click', e => {
+  if (isIframe || isPresenter || isMobile()) return;   // mobile: only the bottom-bar arrows navigate
+  if (e.target.closest('button, a, input, iframe, .mknn-iframe-box, #glossary, #qr-overlay')) return;
+  const x = e.clientX / window.innerWidth;
+  if (x < 0.28) stepBackward(false);
+  else stepForward(false);
+});
+
+let touchStartX = 0;
+document.addEventListener('touchstart', e => {
+  if (!isIframe && !isPresenter) touchStartX = e.touches[0].clientX;
+}, { passive: true });
+document.addEventListener('touchend', e => {
+  if (isIframe || isPresenter || isMobile()) return;
+  const dx = e.changedTouches[0].clientX - touchStartX;
+  if (Math.abs(dx) > 50) {
+    if (dx < 0) stepForward(false);
+    else stepBackward(false);
+  }
+}, { passive: true });
+
+// Mobile bottom bar
+document.getElementById('mn-prev').addEventListener('click', e => { e.stopPropagation(); stepBackward(false); });
+document.getElementById('mn-next').addEventListener('click', e => { e.stopPropagation(); stepForward(false); });
+document.getElementById('mn-replay').addEventListener('click', e => {
+  e.stopPropagation();
+  const anim = getAnimForSlide(current);
+  if (anim) sendAnimCmd(anim, 'goto', anim.idx);
+});
+MOBILE_MQ.addEventListener('change', () => {
+  document.documentElement.classList.toggle('mobile', isMobile());
+  setLang(LANG, true);   // re-render top-bar labels (icon-only on mobile)
+});
+
+function readHash() {
+  const h = parseInt(location.hash.replace('#', ''), 10);
+  return (!isNaN(h) && h >= 1 && h <= totalSlides) ? h - 1 : 0;   // #4 = the slide whose counter says 04
+}
+window.addEventListener('hashchange', () => goTo(readHash()));
+
+// Presenter View helpers
+function openPresenter() {
+  if (isPresenter) return;
+  const w = window.open(
+    location.pathname + '?presenter=1' + location.hash,
+    'deck-presenter',
+    'width=1140,height=800,scrollbars=yes,resizable=yes'
+  );
+  if (w) w.focus();
+}
+document.getElementById('presenter-btn').addEventListener('click', e => {
+  e.stopPropagation();
+  openPresenter();
+});
+
+function getSlideTitle(slide) { return slideTitle(slide); }   // the headline without its part marker
+
+function renderPresenter() {
+  if (!isPresenter) return;
+  const slide = slides[current];
+  const next = slides[current + 1];
+  const lbl = sectionLabel(slide.dataset.section || 'setup');
+  document.querySelector('#presenter-view .pv-counter').innerHTML =
+    `<span class="cur">${pad(current + 1)}</span> / ${pad(totalSlides)}`;
+  document.querySelector('#presenter-view .pv-title').textContent = getSlideTitle(slide);
+  document.querySelector('#presenter-view .pv-section').innerHTML =
+    `<span class="num">${lbl.num}</span> ${lbl.name}`;
+  const aside = slide.querySelector('aside.notes');
+  const notesEl = document.querySelector('#presenter-view .pv-notes');
+  notesEl.innerHTML = aside ? aside.innerHTML : `<p><em>${UI[LANG].noNotes}</em></p>`;
+  notesEl.scrollTop = 0;
+  document.querySelector('#presenter-view .pv-next b').textContent =
+    next ? getSlideTitle(next) : UI[LANG].end;
+}
+
+if (channel) {
+  channel.onmessage = e => {
+    if (!e.data || e.data.p === isPresenter) return;   // only deck <-> presenter: two open tabs of the deck stay independent
+    if (e.data.type === 'goto' && e.data.slide !== current) {
+      suppressBroadcast = true;
+      goTo(e.data.slide);
+      suppressBroadcast = false;
+    } else if (e.data.type === 'lang' && e.data.lang !== LANG) {
+      setLang(e.data.lang, true);
+    } else if (e.data.type === 'mode' && e.data.mode !== currentMode) {
+      setMode(e.data.mode, true);
+    } else if (e.data.type === 'request-state' && !isPresenter) {
+      channel.postMessage({ p: isPresenter, type: 'goto', slide: current });
+    }
+  };
+}
+
+function updateClocks() {
+  if (!isPresenter) return;
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  document.querySelector('.pv-clock .val.time').textContent = `${hh}:${mm}`;
+  if (presenterStart === null) presenterStart = Date.now();
+  const sec = Math.floor((Date.now() - presenterStart) / 1000);
+  const em = String(Math.floor(sec / 60)).padStart(2, '0');
+  const es = String(sec % 60).padStart(2, '0');
+  document.querySelector('.pv-clock .val.elapsed').textContent = `${em}:${es}`;
+}
+
+EMBEDDED_ANIMS.forEach(anim => {
+  if (anim.iframe) {
+    anim.iframe.addEventListener('load', () => {
+      if (isPresenter) return;
+      if (!anim.live) return;
+      if (showAllParts() || anim.busy) showStills(anim);
+      else if (current === anim.slideIdx && getAnimForSlide(current) === anim) sendAnimCmd(anim, 'goto', anim.idx);
+    });
+  }
+});
+
+
+// ---- Per-slide QR code (desktop): scan to open the current slide on the blog ----
+// Set SLIDE_LINK to this deck's public URL once it is published; while empty, no QR is shown.
+const SLIDE_LINK = '';   // e.g. 'https://USER.github.io/REPO/' — empty keeps the QR feature off
+const qrBtn = document.getElementById('slide-qr');
+const qrOverlay = document.getElementById('qr-overlay');
+function slideUrl(i) { return SLIDE_LINK + '#' + (i + 1); }
+function qrSvg(text) {
+  const qr = qrcode(0, 'L');
+  qr.addData(text);
+  qr.make();
+  const n = qr.getModuleCount(), q = 2;
+  let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + q},${r + q}h1v1h-1z`;
+  return `<svg viewBox="0 0 ${n + 2 * q} ${n + 2 * q}" shape-rendering="crispEdges"><path d="${d}" fill="#111"/></svg>`;
+}
+// Only on the title slide, the live-animation slide
+const QR_SLIDES = new Set(slides.map((s, i) => s.hasAttribute('data-qr') ? i : -1).filter(i => i >= 0));
+let qrFor = -1;
+function updateSlideQr() {
+  if (!SLIDE_LINK || typeof qrcode === 'undefined' || isIframe || isPresenter) return;   // offline: no QR
+  const show = QR_SLIDES.has(current);
+  qrBtn.classList.toggle('ready', show);
+  if (!show) { toggleQr(false); return; }
+  if (qrFor !== current) {
+    qrFor = current;
+    const svg = qrSvg(slideUrl(current));
+    qrBtn.innerHTML = svg;
+    qrOverlay.querySelector('.qr-big').innerHTML = svg;
+  }
+  qrOverlay.querySelector('.qr-cap').textContent =
+    `${UI[LANG].slide} ${pad(current + 1)} · ${slideUrl(current).replace(/^https:\/\//, '')}`;
+}
+function toggleQr(force) {
+  const open = force === undefined ? !qrOverlay.classList.contains('open') : force;
+  qrOverlay.classList.toggle('open', open && qrBtn.classList.contains('ready'));
+}
+qrBtn.addEventListener('click', e => { e.stopPropagation(); toggleQr(true); });
+qrOverlay.addEventListener('click', e => { e.stopPropagation(); toggleQr(false); });
+
+// ---- Language switching ----
+function setLang(l, fromBroadcast) {
+  LANG = l === 'pl' ? 'pl' : 'en';
+  localStorage.setItem('prh-lang', LANG);
+  document.documentElement.setAttribute('lang', LANG);
+  i18nEls.forEach(el => {
+    const k = el.dataset.i18n;
+    el.innerHTML = (LANG === 'pl' && PL[k] !== undefined) ? PL[k] : el._en;
+  });
+  // Chrome
+  document.getElementById('glossary-btn').textContent = chromeLabel(UI[LANG].glossary);
+  document.getElementById('presenter-btn').textContent = UI[LANG].notes;
+  document.getElementById('lang-toggle').textContent = chromeLabel(UI[LANG].lang);
+  document.getElementById('mn-replay').textContent = UI[LANG].replay;
+  document.getElementById('g-search').placeholder = UI[LANG].search;
+  document.querySelector('#presenter-view .pv-next').firstChild.nodeValue = UI[LANG].next + ' ';
+  document.querySelector('#presenter-view .pv-clock .lab').textContent = UI[LANG].elapsed;
+  document.querySelectorAll('#presenter-view .pv-clock .lab')[1].textContent = UI[LANG].clock;
+  if (isPresenter) document.title = UI[LANG].presenterTitle;
+  updateThemeButton();
+  updateModeButton();
+  // Embedded animations are separate documents: reload them with ?lang=
+  EMBEDDED_ANIMS.forEach(anim => {
+    if (!anim.iframe) return;
+    const base = ANIM_SRC[anim.iframe.id];
+    const want = LANG === 'pl' ? base + (base.includes('?') ? '&' : '?') + 'lang=pl' : base;
+    if (anim.iframe.dataset.src !== want) { anim.iframe.dataset.src = want; if (anim.live) { dropFrame(anim); loadFrame(anim); } }
+    updateAnimPill(anim);
+  });
+  updateChrome();
+  renderPresenter();
+  if (channel && !fromBroadcast) channel.postMessage({ p: isPresenter, type: 'lang', lang: LANG });
+}
+function toggleLang() { if (!Object.keys(PL).length) return; setLang(LANG === 'pl' ? 'en' : 'pl'); }
+document.getElementById('lang-toggle').addEventListener('click', e => { e.stopPropagation(); toggleLang(); });
+
+// Init
+slides[0].classList.remove('active');
+current = readHash();
+EMBEDDED_ANIMS.forEach(a => { if (a.iframe.getAttribute('src')) a.live = true; });   // decks that still use src=
+framesOn = true; syncFrames(); if (PRINT_DECK) loadAllStills();
+slides[current].classList.add('active');
+updateChrome();
+
+if (isIframe) {
+  document.documentElement.classList.add('in-iframe');
+}
+if (!Object.keys(PL).length) { LANG = 'en'; document.getElementById('lang-toggle').hidden = true; }   // no translation file loaded
+setLang(LANG, true);   // apply the saved / requested language (also sets button labels)
+if (isPresenter) {
+  document.documentElement.classList.add('presenter-mode');
+  document.title = UI[LANG].presenterTitle;
+  renderPresenter();
+  if (channel) channel.postMessage({ p: isPresenter, type: 'request-state' });
+  updateClocks();
+  setInterval(updateClocks, 1000);
+}
+// Animations that finished loading before this script ran missed their cue: start the visible one now
+if (!isPresenter) { const a0 = getAnimForSlide(current); if (showAllParts()) EMBEDDED_ANIMS.forEach(showStills); else if (a0) sendAnimCmd(a0, 'goto', a0.idx); }
+</script>
+<script>
+/* "Open in new tab" link on each animation frame: the standalone page loops by itself and has its own playback bar. */
+document.querySelectorAll('.fig-frame iframe.deck-anim').forEach(function (f) {
+  var a = document.createElement('a');
+  a.className = 'anim-pop'; a.target = '_blank'; a.rel = 'noopener';
+  var p = (f.dataset.src || f.getAttribute('src') || '').split('?'), q = (p[1] || '').split('&').filter(function (x) { return x && x !== 'pause' && x.indexOf('id=') !== 0; }).join('&');
+  a.href = p[0] + (q ? '?' + q : '');   // drop the deck-only options, keep e.g. ?v= so the browser never opens an outdated copy
+  a.textContent = '\u2197 Open in new tab'; a.title = 'Open this animation on its own page, full size';
+  f.parentNode.insertBefore(a, f);
+});
+</script>
+</body>
+</html>

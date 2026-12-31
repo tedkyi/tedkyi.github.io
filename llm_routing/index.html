@@ -1,0 +1,2641 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LLM Routing — Ted Kyi</title>
+<meta name="deck-name" content="LLM Routing">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:ital,wght@0,400;0,500;0,600;0,700;1,400&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Optional: per-slide QR codes (also set SLIDE_LINK in the script below) -->
+<script src="https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js"></script>
+<!-- Optional: KaTeX for real typeset math (then call katex.render(tex, el, {displayMode:true}) on .math-box children)
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<script src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script> -->
+<script>
+  (function(){
+    var params = new URLSearchParams(window.location.search);
+    var t = params.get('theme') || localStorage.getItem('prh-theme') || 'light';
+    document.documentElement.setAttribute('data-theme', t);
+    var lg = params.get('lang') || localStorage.getItem('prh-lang') || 'en';
+    document.documentElement.setAttribute('lang', lg === 'pl' ? 'pl' : 'en');
+    var md = params.get('mode') || localStorage.getItem('prh-mode') || 'full';
+    document.documentElement.setAttribute('data-mode', md === 'talk' ? 'talk' : 'full');
+    // Uniform deck zoom: slides are designed on a 1440x810 canvas and scaled up on bigger screens.
+    function deckZoom() {
+      var W = window.innerWidth, H = window.innerHeight;
+      var z = Math.max(0.75, Math.min(2, Math.min(W / 1440, H / 810)));
+      var r = document.documentElement.style;
+      r.setProperty('--z', z.toFixed(4));
+      r.setProperty('--vh', (H / 100 / z).toFixed(3) + 'px');
+      r.setProperty('--vw', (W / 100 / z).toFixed(3) + 'px');
+    }
+    deckZoom();
+    window.addEventListener('resize', deckZoom);
+  })();
+</script>
+<!-- Optional second language (the original deck shipped Polish): add <script src="assets/i18n-pl.js"></script> defining
+     window.PL_DECK = { key: "translated innerHTML" }, then put data-i18n="key" on the matching elements. -->
+<style>
+/* =====================================================================
+   DESIGN SYSTEM — Warm Paper Light (mknn-alignment-v2) + Slate Dark
+   Typography: Inter (headings/body) + JetBrains Mono (chrome/math/tags)
+===================================================================== */
+:root {
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+[data-theme="light"] {
+  --bg:            #FAFAF7;
+  --bg-deep:       #F0F0EA;
+  --bg-card:       #F2F2EE;
+  --bg-card-alt:   #E9E9E2;
+  --frame:         #FFFFFF;
+  --text:          #222220;
+  --text-dim:      #4D4D48;
+  --text-muted:    #66665F;
+  --amber:         #A85B22;
+  --amber-soft:    rgba(200, 120, 58, 0.11);
+  --blue:          #3B6896;
+  --blue-soft:     rgba(74, 120, 168, 0.11);
+  --green:         #1F7F3A;
+  --green-soft:    rgba(46, 154, 77, 0.11);
+  --green-glow:    rgba(46, 154, 77, 0.06);
+  --red:           #BF3B3B;
+  --red-soft:      rgba(212, 80, 80, 0.10);
+  --purple:        #6B50B8;
+  --purple-soft:   rgba(107, 80, 184, 0.10);
+  --border:        #DEDED8;
+  --border-bright: #C5C5BC;
+  --grid:          #E6E6DF;
+  --rule:          #D6D6CE;
+  --katex-color:   #222220;
+  --shadow-card:   0 2px 6px rgba(0,0,0,0.035), 0 10px 26px rgba(0,0,0,0.04);
+}
+
+[data-theme="dark"] {
+  --bg:            #0C0F14;
+  --bg-deep:       #080A0E;
+  --bg-card:       #141922;
+  --bg-card-alt:   #1B222E;
+  --frame:         #FFFFFF;
+  --text:          #E8ECF2;
+  --text-dim:      #9EA7B6;
+  --text-muted:    #677080;
+  --amber:         #F09A48;
+  --amber-soft:    rgba(240, 154, 72, 0.13);
+  --blue:          #5EA3EC;
+  --blue-soft:     rgba(94, 163, 236, 0.13);
+  --green:         #3CD070;
+  --green-soft:    rgba(60, 208, 112, 0.13);
+  --green-glow:    rgba(60, 208, 112, 0.07);
+  --red:           #F26D6D;
+  --red-soft:      rgba(242, 109, 109, 0.12);
+  --purple:        #A78BFA;
+  --purple-soft:   rgba(167, 139, 250, 0.12);
+  --border:        #242C38;
+  --border-bright: #354052;
+  --grid:          #171D26;
+  --rule:          #202834;
+  --katex-color:   #E8ECF2;
+  --shadow-card:   0 4px 18px rgba(0,0,0,0.28);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+html, body {
+  width: 100%; height: 100%;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  transition: background 0.28s ease, color 0.28s ease;
+}
+
+.katex { color: var(--katex-color); font-size: 1.06em; }
+
+/* =====================================================================
+   SLIDE ENGINE & TOP CHROME
+===================================================================== */
+:root { --z: 1; --vh: 1vh; --vw: 1vw; }
+.deck {
+  width: 100vw; height: 100vh;
+  position: relative;
+}
+@supports (height: 100dvh) {
+  .deck { height: 100dvh; }
+}
+
+.slide {
+  position: absolute; inset: 0;
+  padding: 42px calc(var(--vw) * 5.6) 28px;
+  zoom: var(--z);
+  background: var(--bg);
+  background-image: radial-gradient(circle at 1px 1px, var(--grid) 1px, transparent 0);
+  background-size: 28px 28px;
+  display: flex; flex-direction: column; justify-content: center;
+  opacity: 0;
+  visibility: hidden;   /* the browser must not keep every slide painted: on phones that alone can crash the page */
+  pointer-events: none;
+  transform: translateX(26px);
+  transition: opacity 0.32s ease, transform 0.32s ease, visibility 0s linear 0.32s, background-color 0.28s ease;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+.slide.active {
+  opacity: 1;
+  visibility: visible; transition-delay: 0s;
+  pointer-events: auto;
+  transform: translateX(0);
+}
+.slide.exiting {
+  opacity: 0;
+  transform: translateX(-26px);
+}
+
+/* Subtle architectural corner ticks */
+.slide::before, .slide::after {
+  content: '';
+  position: fixed;
+  width: 12px; height: 12px;
+  pointer-events: none;
+  z-index: 40;
+}
+.slide.active::before {
+  top: 44px; left: 16px;
+  border-top: 1.5px solid var(--border-bright);
+  border-left: 1.5px solid var(--border-bright);
+}
+.slide.active::after {
+  bottom: 14px; right: 16px;
+  border-bottom: 1.5px solid var(--border-bright);
+  border-right: 1.5px solid var(--border-bright);
+}
+
+#topbar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 36px;
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 0 22px;
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-muted);
+  z-index: 100;
+}
+#topbar .brand {
+  display: flex; align-items: center; gap: 10px;
+  font-weight: 600; color: var(--text-dim);
+}
+#topbar .dot {
+  width: 7px; height: 7px; border-radius: 50%;
+  background: var(--green);
+  display: inline-block;
+}
+#topbar .sep { color: var(--border-bright); margin: 0 4px; }
+#topbar .section-marker .num {
+  color: var(--amber); font-weight: 700; margin-right: 4px;
+}
+#topbar .right-tools {
+  display: flex; align-items: center; gap: 14px;
+}
+#topbar .counter {
+  font-variant-numeric: tabular-nums;
+  color: var(--text-muted);
+}
+#topbar .counter .cur { color: var(--text); font-weight: 700; }
+
+#blog-link { text-decoration: none; display: inline-block; }
+#blog-link, #theme-toggle, #presenter-btn, #glossary-btn, #lang-toggle, #mode-toggle, #parts-toggle, #print-btn {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  padding: 3px 8px;
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s;
+}
+#blog-link:hover, #theme-toggle:hover, #presenter-btn:hover, #glossary-btn:hover, #lang-toggle:hover, #mode-toggle:hover {
+  border-color: var(--amber);
+  color: var(--text);
+}
+[data-mode="talk"] #mode-toggle {
+  border-color: var(--green);
+  color: var(--green);
+}
+[data-mode="full"] .talk-only { display: none !important; }
+[data-mode="talk"] .full-only { display: none !important; }
+
+#progress {
+  position: fixed;
+  top: 35px; left: 0;
+  height: 2.5px;
+  background: linear-gradient(90deg, var(--amber), var(--blue) 52%, var(--green));
+  z-index: 101;
+  transition: width 0.3s ease;
+}
+
+#nav-hint {
+  position: fixed;
+  bottom: 11px; right: 34px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+  z-index: 90;
+  opacity: 0.72;
+  pointer-events: none;
+}
+#nav-hint kbd {
+  font-family: var(--font-mono);
+  padding: 1px 5px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--bg-card);
+  font-size: 10px;
+}
+
+/* =====================================================================
+   TYPOGRAPHY & SEMANTIC ACCENTS
+===================================================================== */
+.kicker {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: var(--amber);
+  margin-bottom: 8px;
+  display: flex; align-items: center; gap: 8px;
+}
+.kicker::before {
+  content: '//';
+  color: var(--text-muted);
+  font-weight: 500;
+}
+.kicker.blue { color: var(--blue); }
+.kicker.green { color: var(--green); }
+.kicker.red { color: var(--red); }
+
+h1 {
+  font-size: clamp(34px, 4.7vw, 68px);
+  font-weight: 800;
+  line-height: 1.06;
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+h2 {
+  font-size: clamp(23px, 2.55vw, 39px);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.022em;
+  color: var(--text);
+  margin-bottom: 16px;
+}
+h3 {
+  font-size: clamp(15px, 1.3vw, 19px);
+  font-weight: 700;
+  line-height: 1.28;
+  letter-spacing: -0.01em;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+.lead {
+  font-size: clamp(15px, 1.35vw, 20px);
+  line-height: 1.5;
+  color: var(--text-dim);
+  max-width: 880px;
+  margin-bottom: 18px;
+}
+p, li {
+  font-size: clamp(13.5px, 1.16vw, 17px);
+  line-height: 1.52;
+  color: var(--text-dim);
+}
+strong, b { color: var(--text); font-weight: 700; }
+.c-amber  { color: var(--amber) !important; }
+.c-blue   { color: var(--blue) !important; }
+.c-green  { color: var(--green) !important; }
+.c-red    { color: var(--red) !important; }
+.c-purple { color: var(--purple) !important; }
+.mono     { font-family: var(--font-mono); font-size: 0.91em; }
+
+code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: var(--bg-card-alt);
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  padding: 1px 6px;
+  color: var(--text);
+}
+
+ul.clean {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+ul.clean li {
+  position: relative;
+  padding-left: 18px;
+}
+ul.clean li::before {
+  content: '›';
+  position: absolute;
+  left: 0; top: -1px;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  color: var(--amber);
+}
+ul.clean.blue li::before  { color: var(--blue); }
+ul.clean.green li::before { color: var(--green); }
+
+/* =====================================================================
+   LAYOUT PRIMITIVES — Grids, Splits, Cards, Figure Frames, Callouts
+===================================================================== */
+.split {
+  display: grid;
+  gap: 26px;
+  align-items: center;
+  width: 100%;
+}
+.split.equal      { grid-template-columns: 1fr 1fr; }
+.split.left-wide  { grid-template-columns: 1.18fr 1fr; }
+.split.right-wide { grid-template-columns: 1fr 1.18fr; }
+.split.image-left {
+  grid-template-columns: 1.14fr 1fr;
+  align-items: center;
+}
+
+.card-grid {
+  display: grid;
+  gap: 16px;
+  width: 100%;
+}
+.card-grid.cols-2 { grid-template-columns: repeat(2, 1fr); }
+.card-grid.cols-3 { grid-template-columns: repeat(3, 1fr); }
+.card-grid.cols-4 { grid-template-columns: repeat(4, 1fr); }
+
+.card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px 18px;
+  position: relative;
+  box-shadow: var(--shadow-card);
+}
+.card.white {
+  background: var(--frame);
+  color: #222220;
+}
+.card.tagged {
+  border-top: 3px solid var(--amber);
+}
+.card.tagged.blue   { border-top-color: var(--blue); }
+.card.tagged.green  { border-top-color: var(--green); }
+.card.tagged.red    { border-top-color: var(--red); }
+.card.tagged.purple { border-top-color: var(--purple); }
+
+.card .tag-label {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--amber);
+  margin-bottom: 6px;
+  display: block;
+}
+.card.blue .tag-label   { color: var(--blue); }
+.card.green .tag-label  { color: var(--green); }
+.card.red .tag-label    { color: var(--red); }
+.card.purple .tag-label { color: var(--purple); }
+.big-tags .card .tag-label { font-size: 13.5px; margin-bottom: 8px; }
+.card-grid.cols-5 { grid-template-columns: repeat(5, 1fr); }
+.disc-label { font-family: var(--font-mono); font-size: 20px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 10px; }
+.card.candidate { background: transparent; border-style: dashed; box-shadow: none; opacity: .75; }
+
+.fig-frame {
+  position: relative;
+  background: #FFFFFF;
+  border: 1.5px solid var(--border);
+  border-radius: 14px;
+  padding: 12px 14px;
+  box-shadow: var(--shadow-card);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.fig-src {
+  position: absolute;
+  top: 8px;
+  right: 10px;
+  z-index: 3;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: #3f3f3a;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid #d4d4cc;
+  border-radius: 999px;
+  padding: 3px 9px;
+  text-decoration: none;
+  backdrop-filter: blur(4px);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  transition: border-color 0.15s, color 0.15s;
+}
+.fig-src:hover { color: #111; border-color: #888; }
+.fig-src.dark {
+  color: #e4e4e7;
+  background: rgba(24, 24, 27, 0.86);
+  border-color: rgba(255, 255, 255, 0.22);
+}
+.fig-src.dark:hover { color: #fff; border-color: rgba(255, 255, 255, 0.5); }
+.fig-frame img {
+  width: 100%;
+  height: auto;
+  max-height: min(calc(var(--vh) * 58), 520px);
+  object-fit: contain;
+  display: block;
+  border-radius: 6px;
+}
+.fig-frame.tall img {
+  max-height: min(calc(var(--vh) * 64), 580px);
+}
+.fig-frame.wide img {
+  max-height: min(calc(var(--vh) * 41), 370px);
+}
+.fig-frame iframe.deck-anim {
+  width: 100%;
+  height: min(calc(var(--vh) * 48), 440px);
+  border: 0;
+  display: block;
+  border-radius: 6px;
+}
+.fig-frame.tall iframe.deck-anim {
+  height: min(calc(var(--vh) * 64), 580px);
+}
+.fig-frame.wide iframe.deck-anim {
+  height: min(calc(var(--vh) * 42), 400px);
+}
+.fig-frame iframe.deck-anim.imprint,
+.fig-frame iframe.deck-anim.solo {
+  height: min(calc(var(--vh) * 58), 520px);
+}
+.fig-cap {
+  margin-top: 8px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: #666660;
+  text-align: center;
+  line-height: 1.35;
+}
+.fig-cap a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+
+.fine-print {
+  margin-top: 12px;
+  padding: 11px 15px;
+  border-radius: 10px;
+  background: var(--amber-soft);
+  border: 1px solid color-mix(in srgb, var(--amber) 35%, var(--border));
+  border-left: 3.5px solid var(--amber);
+  font-size: clamp(12.5px, 1.06vw, 15.5px);
+  line-height: 1.45;
+  color: var(--text-dim);
+}
+.fine-print.red {
+  background: var(--red-soft);
+  border-color: color-mix(in srgb, var(--red) 35%, var(--border));
+  border-left-color: var(--red);
+}
+.fine-print.green {
+  background: var(--green-soft);
+  border-color: color-mix(in srgb, var(--green) 35%, var(--border));
+  border-left-color: var(--green);
+}
+.fine-print.blue {
+  background: var(--blue-soft);
+  border-color: color-mix(in srgb, var(--blue) 35%, var(--border));
+  border-left-color: var(--blue);
+}
+.fine-print .fp-tag {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--amber);
+  margin-right: 6px;
+}
+.fine-print.red .fp-tag   { color: var(--red); }
+.fine-print.green .fp-tag { color: var(--green); }
+.fine-print.blue .fp-tag  { color: var(--blue); }
+
+.math-box {
+  margin: 10px 0;
+  padding: 12px 18px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--green);
+  border-radius: 10px;
+  text-align: center;
+  overflow-x: auto;
+}
+
+.stat-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  margin: 10px 0;
+}
+.stat-box {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  text-align: left;
+}
+.stat-box .big {
+  font-family: var(--font-mono);
+  font-size: clamp(20px, 2.1vw, 31px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+  color: var(--green);
+}
+.stat-box.amber .big { color: var(--amber); }
+.stat-box.blue .big  { color: var(--blue); }
+.stat-box.red .big   { color: var(--red); }
+.stat-box .lbl {
+  margin-top: 4px;
+  font-size: 13.5px;
+  line-height: 1.32;
+  color: var(--text-muted);
+}
+
+.pill-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 10px;
+}
+.pill {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  color: var(--text-dim);
+}
+.pill.amber { background: var(--amber-soft); border-color: color-mix(in srgb, var(--amber) 38%, var(--border)); color: var(--amber); }
+.pill.blue  { background: var(--blue-soft);  border-color: color-mix(in srgb, var(--blue) 38%, var(--border));  color: var(--blue); }
+.pill.green { background: var(--green-soft); border-color: color-mix(in srgb, var(--green) 38%, var(--border)); color: var(--green); }
+.pill.red   { background: var(--red-soft);   border-color: color-mix(in srgb, var(--red) 38%, var(--border));   color: var(--red); }
+
+blockquote {
+  border-left: 3px solid var(--amber);
+  padding: 10px 16px;
+  margin: 10px 0;
+  background: var(--amber-soft);
+  border-radius: 0 10px 10px 0;
+  font-style: italic;
+  color: var(--text);
+  font-size: clamp(14px, 1.2vw, 17.5px);
+}
+blockquote cite {
+  display: block;
+  margin-top: 5px;
+  font-family: var(--font-mono);
+  font-style: normal;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.slide-ref {
+  margin-top: 14px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+/* Title & Act Header Slides */
+.title-grid {
+  display: grid;
+  grid-template-columns: 1.35fr 0.85fr;
+  gap: 32px;
+  align-items: center;
+}
+.meta-bar {
+  margin-top: 24px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rule);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  font-family: var(--font-mono);
+  font-size: 13.5px;
+  color: var(--text-muted);
+}
+.meta-bar b { color: var(--text); }
+
+/* Slide 7 embedded mKNN stage */
+.slide:has(> .mknn-stage-wrap) {
+  padding: calc(40px / var(--z)) 0 calc(10px / var(--z));
+}
+.mknn-stage-wrap {
+  zoom: calc(1 / var(--z));
+  --box: min(calc(var(--vh) * var(--z) * 100 - 60px), 96vw);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  gap: 8px;
+}
+.mknn-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: absolute; top: 10px; left: 40px; z-index: 2;
+  width: calc((100% - var(--box)) / 2 - 56px);
+  display: flex; flex-direction: column; align-items: flex-start; gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 14px; line-height: 1.5;
+  color: var(--text-muted);
+  pointer-events: none;
+  opacity: 0.85;
+}
+.mknn-iframe-box {
+  width: var(--box);
+  height: var(--box);
+  overflow: hidden;
+  background: #FAFAF7;
+}
+.mknn-iframe-box iframe {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+}
+
+/* Compact table */
+.mini-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: clamp(12px, 1.02vw, 14.5px);
+  margin-top: 8px;
+}
+.mini-table th, .mini-table td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+.mini-table th {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--text-muted);
+}
+.mini-table tr.highlight td {
+  background: var(--green-soft);
+  font-weight: 600;
+  color: var(--text);
+}
+
+/* Entrance animations */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(10px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.slide.active .anim { animation: fadeUp 0.36s ease both; }
+.slide.active .d1   { animation-delay: 0.06s; }
+.slide.active .d2   { animation-delay: 0.13s; }
+.slide.active .d3   { animation-delay: 0.20s; }
+
+@media (prefers-reduced-motion: reduce) {
+  .slide, .slide.active .anim { transition: none !important; animation: none !important; }
+}
+
+@media screen and (max-width: 960px) {
+  .split, .split.equal, .split.left-wide, .split.right-wide, .split.image-left, .title-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .card-grid.cols-3, .card-grid.cols-4, .card-grid.cols-5 { grid-template-columns: 1fr 1fr; }
+}
+@media screen and (max-width: 640px) {
+  .card-grid.cols-2, .card-grid.cols-3, .card-grid.cols-4, .card-grid.cols-5, .stat-strip {
+    grid-template-columns: 1fr;
+  }
+  #nav-hint { display: none; }
+}
+
+/* =====================================================================
+   SPEAKER NOTES & BROADCASTCHANNEL PRESENTER VIEW (?presenter=1 via N)
+===================================================================== */
+aside.notes { display: none; }
+
+#presenter-view {
+  display: none;
+  position: fixed; inset: 0;
+  background: var(--bg);
+  z-index: 1000;
+  flex-direction: column;
+}
+html.presenter-mode #presenter-view { display: flex; }
+html.presenter-mode .deck,
+html.presenter-mode #topbar,
+html.presenter-mode #progress,
+html.presenter-mode #nav-hint { display: none !important; }
+
+.pv-header {
+  background: var(--bg-deep);
+  border-bottom: 1px solid var(--border);
+  padding: 16px 26px;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 20px;
+  align-items: center;
+}
+.pv-counter {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--green);
+}
+.pv-counter .cur { font-size: 22px; }
+.pv-title { font-size: 20px; font-weight: 700; color: var(--text); }
+.pv-section {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--text-muted);
+}
+.pv-section .num { color: var(--amber); font-weight: 700; }
+
+.pv-notes {
+  flex: 1;
+  overflow-y: auto;
+  padding: 26px 34px;
+  max-width: 980px;
+}
+.pv-notes h4 {
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--amber);
+  margin: 18px 0 6px;
+}
+.pv-notes h4:first-child { margin-top: 0; }
+.pv-notes p, .pv-notes li {
+  font-size: 16.5px;
+  line-height: 1.62;
+  color: var(--text-dim);
+  margin-bottom: 8px;
+}
+.pv-notes ul { padding-left: 20px; margin-bottom: 12px; }
+
+.pv-footer {
+  background: var(--bg-deep);
+  border-top: 1px solid var(--border);
+  padding: 13px 26px;
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  gap: 24px;
+  align-items: center;
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.pv-next { color: var(--text-muted); }
+.pv-next b { color: var(--text); margin-left: 8px; font-family: var(--font-sans); font-size: 14px; }
+.pv-clock .lab { color: var(--text-muted); font-size: 10.5px; margin-right: 6px; text-transform: uppercase; }
+.pv-clock .val { font-weight: 700; font-size: 16px; }
+.pv-clock .val.elapsed { color: var(--green); }
+.pv-clock .val.time    { color: var(--amber); }
+
+html.in-iframe #topbar,
+html.in-iframe #progress,
+html.in-iframe #nav-hint { display: none !important; }
+/* Parts: a slide may hold several .pane blocks (direct children of the slide). One shows at a time; → / ← step
+   through them before leaving the slide. P (or the Steps / All button) shows all of them stacked. Opt-in: no .pane, no effect. */
+.slide > .pane { display: none; }
+.slide > .pane.on { display: block; animation: paneIn .3s ease both; }
+@keyframes paneIn { from { opacity: 0; } to { opacity: 1; } }
+.part-ind { font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: .5em; font-weight: 600; color: var(--text-muted); white-space: nowrap; margin-left: .35em; }
+html.show-parts .slide > .pane { display: block; animation: none; }
+html.show-parts .slide { justify-content: flex-start; }
+html.show-parts .part-ind, html.show-parts .part-nav { display: none; }
+.fig-frame:has(> iframe.deck-anim) > .fig-src { top: auto; bottom: 8px; }   /* the top right corner belongs to the animation's playback strip */
+#parts-toggle .v-all { opacity: .55; } #parts-toggle .v-steps { font-weight: 700; color: var(--green); }
+html.show-parts #parts-toggle .v-steps { opacity: .55; font-weight: inherit; color: inherit; } html.show-parts #parts-toggle .v-all { opacity: 1; font-weight: 700; color: var(--green); }
+#print-btn, html.mobile #print-btn { display: none; } html.show-parts:not(.mobile) #print-btn { display: inline-block; }
+
+/* All view: every animation is replaced by still pictures of its steps, with their captions */
+.still-list { display: none; }
+html.show-parts .still-list { display: block; }
+html.show-parts #nav-hint { display: none; } html.show-parts .slide { padding-bottom: 60px; }
+html.show-parts .slide > * { flex: none; }   /* a long slide scrolls; it must not squeeze its parts */
+html.show-parts .has-stills > iframe, html.show-parts .has-stills > .anim-pop { display: none; }
+html.show-parts .fig-frame.has-stills { display: block; height: auto; padding: 0; background: none; border: 0; box-shadow: none; }
+.still { display: grid; grid-template-columns: minmax(0, 1fr) 312px; gap: 22px; align-items: start; background: #fff; color: #222220; border: 1.5px solid var(--border); border-radius: 14px; padding: 14px 18px; }
+.still + .still { margin-top: 14px; }
+.still svg { width: 100%; height: auto; display: block; font-family: 'DM Sans', system-ui, sans-serif; }
+.still-cap { font-size: 15.5px; line-height: 1.42; } .still-cap > div + div { margin-top: 10px; padding-top: 10px; border-top: 1px solid #E3E3DB; }
+.still-cap p { margin: 0; max-width: none; color: inherit; font-size: inherit; line-height: inherit; } .still-cap b { color: inherit; } .still-cap sub, .still-cap sup { font-size: .72em; line-height: 0; }
+.still-cap .sl { display: flex; align-items: center; gap: 7px; font-size: 13px; font-weight: 700; color: #1F7F3A; margin-bottom: 3px; }
+.still-cap .sl i { font-style: normal; flex: none; width: 19px; height: 19px; border-radius: 50%; background: #1F7F3A; color: #fff; font-size: 11px; display: inline-flex; align-items: center; justify-content: center; }
+@media screen and (max-width: 900px) { .still { grid-template-columns: 1fr; } }
+
+/* Printing. Steps view: the slide as it stands. All view: this slide with everything on it. "Print deck": every slide in All view. */
+@page { size: landscape; margin: 10mm; }
+@media print {
+  :root { --z: .68 !important; --vh: 8.1px !important; --vw: 14.4px !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { height: auto !important; overflow: visible !important; background: #fff !important; }
+  #topbar, #progress, #nav-hint, #mobile-nav, #slide-menu, #glossary, #slide-qr, #qr-overlay, .anim-pop, .part-nav { display: none !important; }
+  .deck { position: static; width: auto; height: auto; }
+  .slide { display: none; position: static; inset: auto; padding: 0 !important; overflow: visible; transform: none !important; opacity: 1 !important; visibility: visible !important; transition: none !important; background: none !important; }
+  .slide.active { display: block; }
+  .slide .anim, .slide .pane { animation: none !important; opacity: 1; }
+  .slide::before, .slide.active::before { content: 'Slide ' attr(data-n); position: static; display: block; width: auto; height: auto; border: 0; font: 600 13px var(--font-mono); color: #66665F; text-align: right; margin-bottom: -16px; }
+  .slide::after { display: none !important; }
+  html.print-deck .slide { display: block; } html.print-deck .slide + .slide { break-before: page; }
+  h1, h2, h3, .kicker { break-after: avoid; } .still, .fig-frame:not(.has-stills), .card, .stat, .callout, table, tr, pre, figure, .math-box { break-inside: avoid; }
+  .slide > .pane::before, .still-list + *, .pane > p:has(+ .fig-frame, + table, + .math-box) { break-after: avoid; } .fig-frame.has-stills, .lead, .slide > p:last-of-type, .pane > p:last-child { break-before: avoid; }
+  .slide p { break-inside: avoid; }
+  .still, .fig-frame, .card { box-shadow: none !important; }
+}
+
+/* Part navigator: one small bar per part, current one filled, the others clickable */
+.part-nav { display: inline-flex; gap: 5px; margin-left: 14px; vertical-align: middle; }
+.part-nav button { position: relative; width: 24px; height: 8px; border: 0; border-radius: 2px; padding: 0; background: var(--border-bright); cursor: pointer; transition: background .2s, transform .15s; }
+.part-nav button::after { content: ''; position: absolute; inset: -9px -3px; }
+.part-nav button:hover { background: var(--text-muted); transform: scaleY(1.35); }
+.part-nav button.on { background: var(--green); cursor: default; transform: none; }
+.part-nav button:focus-visible { outline: 2px solid var(--green); outline-offset: 3px; }
+
+/* Slide menu (click the counter, or press S) */
+#topbar .counter { cursor: pointer; user-select: none; border-radius: 5px; padding: 2px 4px; }
+#topbar .counter:hover { background: var(--bg-card); }
+#topbar .counter .caret { font-size: .8em; opacity: .7; margin-left: 2px; }
+#slide-menu { position: fixed; inset: 0; z-index: 190; display: none; }
+#slide-menu.open { display: block; }
+#slide-menu .sm-backdrop { position: absolute; inset: 0; }
+#slide-menu .sm-panel { position: absolute; right: 12px; width: min(430px, 92vw); max-height: min(74vh, 660px); overflow-y: auto; padding: 6px 6px 8px;
+  background: var(--bg); border: 1px solid var(--border-bright); border-radius: 10px; box-shadow: 0 14px 40px rgba(0,0,0,.22);
+  font-family: var(--font-sans); color: var(--text); }
+#slide-menu .sm-sec { font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); padding: 10px 10px 4px; }
+#slide-menu .sm-item { display: flex; align-items: baseline; gap: 10px; width: 100%; text-align: left; background: none; border: 0; border-radius: 6px; padding: 6px 10px; color: var(--text-dim); font: 13.5px/1.3 var(--font-sans); cursor: pointer; }
+#slide-menu .sm-item .n { flex: none; width: 2.2ch; font-family: var(--font-mono); font-size: 11.5px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+#slide-menu .sm-item .parts { margin-left: auto; flex: none; font-family: var(--font-mono); font-size: 10.5px; color: var(--text-muted); }
+#slide-menu .sm-item:hover, #slide-menu .sm-item.sel { background: var(--bg-card); color: var(--text); }
+#slide-menu .sm-item.cur { color: var(--text); font-weight: 650; box-shadow: inset 3px 0 0 var(--green); }
+html.show-parts .slide > .pane + .pane, html.show-parts .slide > .pane:first-of-type { margin-top: 22px; }
+html.show-parts .slide > .pane::before { content: attr(data-show-label); display: block; font-family: 'JetBrains Mono', ui-monospace, monospace; font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--text-muted); border-top: 1px dashed var(--border, rgba(128,128,128,.4)); padding-top: 10px; margin-bottom: 10px; }
+html.show-parts .reveal-step { opacity: 1; transform: none; pointer-events: auto; }
+.reveal-step { opacity: 0; transform: translateY(8px); transition: opacity .35s, transform .35s; pointer-events: none; }
+.reveal-step.shown { opacity: 1; transform: none; }
+.lecun-note { margin-top: 10px; font-weight: 700; font-size: 1.1em; color: #F28C28 !important; }
+.card { transition: box-shadow .35s, border-color .35s, background .35s; }
+.card:has(.reveal-step.shown) { border-color: #F28C28; box-shadow: 0 0 0 3px rgba(242,140,40,0.55), 0 0 22px rgba(242,140,40,0.35); background: var(--amber-soft); }
+
+/* ===== GLOSSARY DRAWER ===== */
+#glossary { position: fixed; inset: 0; z-index: 200; display: none; }
+#glossary.open { display: block; }
+#glossary .g-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.35); }
+#glossary .g-panel {
+  position: absolute; top: 0; right: 0; bottom: 0;
+  width: min(440px, 92vw);
+  background: var(--bg); border-left: 1px solid var(--border-bright);
+  box-shadow: -8px 0 30px rgba(0,0,0,0.18);
+  display: flex; flex-direction: column;
+  font-family: var(--font-sans); color: var(--text);
+}
+#glossary .g-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 18px 8px; font-family: var(--font-mono);
+}
+#glossary .g-head h2 { font-size: 14px; font-weight: 700; color: var(--amber); margin: 0; letter-spacing: .04em; text-transform: uppercase; }
+#glossary .g-close {
+  background: none; border: 1px solid var(--border); border-radius: 6px; color: var(--text-dim);
+  font-size: 14px; line-height: 1; padding: 3px 8px; cursor: pointer;
+}
+#glossary .g-close:hover { border-color: var(--amber); color: var(--text); }
+#glossary #g-search {
+  margin: 0 18px 10px; padding: 8px 10px; font: 13px var(--font-sans);
+  background: var(--bg-card); color: var(--text);
+  border: 1px solid var(--border); border-radius: 6px; outline: none;
+}
+#glossary #g-search:focus { border-color: var(--amber); }
+#glossary .g-list { overflow-y: auto; padding: 0 18px 24px; margin: 0; }
+#glossary .g-item { padding: 11px 0; border-top: 1px solid var(--rule); }
+#glossary dt { font-weight: 700; font-size: 14px; color: var(--text); }
+#glossary dd { margin: 4px 0 0; font-size: 13px; line-height: 1.5; color: var(--text-dim); }
+#glossary .g-goto {
+  display: inline-block; margin-top: 5px; font: 11px var(--font-mono); color: var(--blue);
+  background: none; border: none; padding: 0; cursor: pointer; text-decoration: underline;
+}
+#glossary .g-empty { display: none; padding: 16px 0; color: var(--text-muted); font-size: 13px; }
+html.presenter-mode #glossary, html.presenter-mode #glossary-btn,
+html.in-iframe #glossary, html.in-iframe #glossary-btn { display: none !important; }
+
+/* ===== MOBILE MODE (html.mobile set by JS: narrow screens + phones in landscape) =====
+   Desktop is untouched: every rule below is scoped to html.mobile. */
+#mobile-nav { display: none; }
+html.mobile #topbar { padding: 0 10px; }
+html.mobile #topbar .right-tools { gap: 6px; }
+html.mobile #topbar .brand { gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; }
+html.mobile #topbar .brand > span:nth-child(2),
+html.mobile #topbar .brand > .sep { display: none; }
+html.mobile #topbar .section-marker { overflow: hidden; text-overflow: ellipsis; }
+html.mobile #blog-link,
+html.mobile #presenter-btn,
+html.mobile #nav-hint,
+html.mobile .mknn-topbar { display: none !important; }
+html.mobile #theme-toggle, html.mobile #glossary-btn, html.mobile #lang-toggle, html.mobile #mode-toggle {
+  font-size: 15px; padding: 2px 7px; line-height: 1.2;
+}
+html.mobile #parts-toggle .lbl { display: none; } html.mobile.show-parts #parts-toggle { border-color: var(--green); background: var(--bg-card, #fff); }
+html.mobile #topbar .counter { white-space: nowrap; }
+html.mobile .slide > h1, html.mobile .slide > h2 { white-space: normal; height: auto; line-height: 1.18; flex: none; }
+html.mobile .slide { padding-bottom: calc(64px / var(--z)); }
+html.mobile .slide.active::after { bottom: 62px; }
+html.mobile .mknn-stage-wrap { --box: min(calc(var(--vh) * var(--z) * 100 - 112px), 96vw); }
+html.mobile #mobile-nav {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 100;
+  height: calc(52px + env(safe-area-inset-bottom, 0px));
+  padding: 0 10px env(safe-area-inset-bottom, 0px);
+  background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(8px);
+  border-top: 1px solid var(--border);
+  font-family: var(--font-mono);
+}
+#mobile-nav button {
+  font: 600 14px/1 var(--font-mono);
+  color: var(--text);
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px 14px;
+  min-width: 44px;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+#mobile-nav button:active { border-color: var(--amber); }
+#mobile-nav .mn-mid { display: flex; align-items: center; gap: 8px; }
+#mobile-nav .mn-pos { font-size: 12px; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+#mobile-nav #mn-replay[hidden] { display: none; }
+html.in-iframe #mobile-nav, html.presenter-mode #mobile-nav { display: none !important; }
+
+/* ===== PER-SLIDE QR CODE (desktop): links to the current slide on the blog ===== */
+#slide-qr {
+  display: none;
+  position: fixed; top: 46px; right: 14px; z-index: 95;
+  width: calc(150px * var(--z)); height: calc(150px * var(--z)); padding: 4px;
+  background: #fff; border: 1px solid var(--border); border-radius: 8px;
+  box-shadow: var(--shadow-card);
+  cursor: zoom-in;
+}
+#slide-qr.ready { display: block; }
+#slide-qr svg, #qr-overlay .qr-big svg { width: 100%; height: 100%; display: block; }
+#qr-overlay {
+  position: fixed; inset: 0; z-index: 210;
+  display: none; align-items: center; justify-content: center;
+  background: rgba(0,0,0,0.45);
+  cursor: zoom-out;
+}
+#qr-overlay.open { display: flex; }
+#qr-overlay .qr-card {
+  background: #fff; border-radius: 16px;
+  padding: 22px 22px 14px; text-align: center;
+  box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+}
+#qr-overlay .qr-big { width: min(62vh, 80vw); height: min(62vh, 80vw); }
+#qr-overlay .qr-cap { margin-top: 10px; font: 600 14px var(--font-mono); color: #222220; }
+html.mobile #slide-qr, html.mobile #qr-overlay,
+html.in-iframe #slide-qr, html.in-iframe #qr-overlay,
+html.presenter-mode #slide-qr, html.presenter-mode #qr-overlay { display: none !important; }
+/* template additions (the only deviations from the original CSS) */
+#lang-toggle[hidden] { display: none !important; }
+.fig-cap b, .fig-cap strong { color: #222220; }   /* caption sits on a white frame in BOTH themes */
+
+.anim-pop {
+  position: absolute; top: 8px; left: 10px; z-index: 3;
+  font-family: var(--font-mono); font-size: 11px; font-weight: 600; letter-spacing: 0.02em;
+  color: #3f3f3a; background: rgba(255,255,255,0.92); border: 1px solid #d4d4cc; border-radius: 999px;
+  padding: 3px 9px; text-decoration: none; backdrop-filter: blur(4px); box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+  transition: border-color 0.15s, color 0.15s;
+}
+.anim-pop:hover { color: #111; border-color: #888; }
+
+/* ===== llm_routing additions ===== */
+/* Hand-built concept diagrams (palette and shape vocabulary from the original site, verbatim) */
+.dg-box {
+  fill: #fff;
+  stroke: #2b6f77;
+  stroke-width: 2;
+}
+
+.dg-box-chosen {
+  fill: #2b6f77;
+  stroke: #2b6f77;
+  stroke-width: 2;
+}
+
+.dg-box-alt {
+  fill: #fff;
+  stroke: #b0b8bc;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+.dg-box-escalate {
+  fill: #fff;
+  stroke: #c0392b;
+  stroke-width: 2;
+}
+
+.dg-diamond {
+  fill: #fff;
+  stroke: #6b5b95;
+  stroke-width: 2;
+}
+
+.dg-diamond-escalate {
+  fill: #fff;
+  stroke: #c0392b;
+  stroke-width: 2;
+}
+
+.dg-diamond-chosen {
+  fill: #6b5b95;
+  stroke: #6b5b95;
+  stroke-width: 2;
+}
+
+/* Shape vocabulary: diamond = router/decision, circle = a model/LLM,
+   rounded rectangle = everything else that flows through the system. */
+.dg-circle {
+  fill: #fff;
+  stroke: #2b6f77;
+  stroke-width: 2;
+}
+
+.dg-circle-chosen {
+  fill: #2b6f77;
+  stroke: #2b6f77;
+  stroke-width: 2;
+}
+
+.dg-circle-alt {
+  fill: #fff;
+  stroke: #b0b8bc;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+.dg-container {
+  fill: rgba(43, 111, 119, 0.05);
+  stroke: #b0b8bc;
+  stroke-width: 1.5;
+  stroke-dasharray: 5 4;
+}
+
+.dg-label {
+  font-family: "Segoe UI", Calibri, "Helvetica Neue", Arial, sans-serif;
+  font-size: 15px;
+  fill: #262626;
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+
+.dg-label-chosen {
+  font-family: "Segoe UI", Calibri, "Helvetica Neue", Arial, sans-serif;
+  font-size: 15px;
+  fill: #fff;
+  font-weight: 600;
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+
+.dg-label-alt {
+  font-family: "Segoe UI", Calibri, "Helvetica Neue", Arial, sans-serif;
+  font-size: 14px;
+  fill: #93999d;
+  text-anchor: middle;
+  dominant-baseline: middle;
+}
+
+.dg-caption {
+  font-family: "Segoe UI", Calibri, "Helvetica Neue", Arial, sans-serif;
+  font-size: 13px;
+  fill: #595959;
+  text-anchor: middle;
+}
+
+.dg-caption-left {
+  font-family: "Segoe UI", Calibri, "Helvetica Neue", Arial, sans-serif;
+  font-size: 13px;
+  fill: #595959;
+  text-anchor: start;
+}
+
+.dg-arrow {
+  stroke: #2b6f77;
+  stroke-width: 2;
+  fill: none;
+}
+
+.dg-arrow-alt {
+  stroke: #b0b8bc;
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+  fill: none;
+}
+
+.dg-arrow-escalate {
+  stroke: #c0392b;
+  stroke-width: 2;
+  fill: none;
+}
+
+
+.dg-hero { width: min(800px, 100%); margin: 0 auto; padding: 8px 12px; }
+.dg-hero svg { display: block; width: 100%; height: auto; }
+.dg-rows { display: flex; flex-direction: column; gap: 14px; width: 100%; }
+.dg-row { display: grid; grid-template-columns: minmax(0, .85fr) minmax(0, 1.15fr); gap: 24px; align-items: center; }
+.dg-row .fig-frame { padding: 8px 10px; }
+.dg-row .fig-frame svg { display: block; width: 100%; height: auto; max-height: var(--dg-h, 200px); }
+ul.clean ul.clean { margin-top: 8px; gap: 6px; }
+ul.clean ul.clean li, .dg-text ul.clean li { font-size: .94em; }
+.mini-table td { vertical-align: top; }
+.mini-table tr.deprecated td { font-style: italic; color: var(--text-muted); }
+.mini-table.alg td:nth-child(2) { font-weight: 600; color: var(--text); white-space: nowrap; }
+.mini-table.alg td:nth-child(1) { color: var(--text-muted); white-space: nowrap; }
+.fine-print a, .card a, .lead a, li a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.card h3 a { text-decoration-thickness: 1px; }
+.mini-table a { color: inherit; text-decoration: underline; text-underline-offset: 2px; }
+.fig-frame.dgv { padding: 6px 8px; }
+.fig-frame iframe.deck-anim.dgv { height: min(calc(var(--vh) * 49), 410px); }
+.fig-frame.dgv-sm iframe.deck-anim.dgv-sm { height: min(calc(var(--vh) * 36), 300px); }
+.dg-bullets { margin-top: 14px; }
+.dg-bullets ul.clean { gap: 8px; }
+.dg-bullets ul.clean li { font-size: clamp(17px, 1.45vw, 21px); line-height: 1.45; color: var(--text-dim); }
+.dg-bullets ul.clean ul.clean li { font-size: .92em; }
+.dg-lead { margin-bottom: 8px; }
+</style>
+</head>
+<body>
+
+<!-- Fixed Top Chrome -->
+<header id="topbar">
+  <div class="brand">
+    <span class="dot"></span>
+    <span>LLM Routing</span>
+    <span class="sep">·</span>
+    <span class="section-marker"><span class="num">00</span> setup</span>
+  </div>
+  <div class="right-tools">
+    <a id="blog-link" href="../" title="Back">← Back</a>
+    <button id="glossary-btn" title="Open glossary (G)">📖 Glossary (G)</button>
+    <button id="presenter-btn" title="Open synced Presenter Notes window (N)">🎤 Notes (N)</button>
+    <button id="parts-toggle" title="Step through each slide, or show all of its parts and steps at once (P)" hidden>🧩<span class="lbl"> <span class="v-steps">Steps</span> / <span class="v-all">All</span> (P)</span></button>
+    <button id="print-btn" title="Print every slide with all of its parts and steps, or save them as one PDF. For just this slide, use the browser's own print command.">🖨 Print deck</button>
+    <button id="mode-toggle" title="Switch Talk / Full mode (M)">🎯 Talk (M)</button>
+    <button id="lang-toggle" title="Switch language EN / PL (L)">🇵🇱 PL</button>
+    <button id="theme-toggle" title="Toggle Light / Dark theme (T)">🌙 Dark</button>
+    <span class="counter"><span class="cur">01</span> / --</span>
+  </div>
+</header>
+<div id="progress" style="width: 0%;"></div>
+<nav id="mobile-nav" aria-label="Slide navigation">
+  <button id="mn-prev" aria-label="Previous">◀</button>
+  <div class="mn-mid">
+    <button id="mn-replay" aria-label="Replay step" hidden>↻</button>
+    <span class="mn-pos" id="mn-pos"></span>
+  </div>
+  <button id="mn-next" aria-label="Next">▶</button>
+</nav>
+<button id="slide-qr" title="Scan to open this slide on your phone (Q to enlarge)" aria-label="QR code linking to this slide"></button>
+<div id="qr-overlay" role="dialog" aria-label="QR code for this slide"><div class="qr-card"><div class="qr-big"></div><div class="qr-cap"></div></div></div>
+<div data-i18n="s1" id="nav-hint"><kbd>←</kbd> <kbd>→</kbd> navigate · <kbd>M</kbd> mode · <kbd>T</kbd> theme · <kbd>N</kbd> speaker notes · <kbd>G</kbd> glossary · <kbd>S</kbd> slides · <kbd>P</kbd> steps / all</div>
+
+<div id="glossary">
+  <div class="g-backdrop"></div>
+  <div class="g-panel" role="dialog" aria-label="Glossary">
+    <div class="g-head"><h2 data-i18n="s2">Glossary</h2><button class="g-close" title="Close (Esc)">✕</button></div>
+    <input id="g-search" type="search" placeholder="Search terms…" autocomplete="off">
+    <dl class="g-list">
+    <div class="g-item"><dt>Router</dt><dd>Given a prompt, picks which of several LLMs (with different capabilities and costs) should handle it.</dd><button class="g-goto" data-goto="2">→ see slide</button></div>
+    <div class="g-item"><dt>LLM cascade</dt><dd>Escalate through models from cheap to expensive only as needed, accepting an answer as soon as a scoring function is confident enough (FrugalGPT: GPT-J → GPT-3 → GPT-4).</dd><button class="g-goto" data-goto="slide-frugalgpt">→ see slide</button></div>
+    <div class="g-item"><dt>Oracle ceiling</dt><dd>The accuracy you would reach if you always picked the right model for every prompt. Benchmarks that score every prompt on every model report it.</dd><button class="g-goto" data-goto="slide-oracle">→ see slide</button></div>
+    <div class="g-item"><dt>Stateless vs. stateful router</dt><dd>A stateless router only scores the current prompt; a stateful one also sees context and history of the larger problem, which helps in agentic workflows.</dd><button class="g-goto" data-goto="slide-stateful">→ see slide</button></div>
+    <div class="g-item"><dt>Offline vs. online learning</dt><dd>Offline: pre-train a router and use it frozen. Online: the router keeps learning from feedback as models are used.</dd><button class="g-goto" data-goto="slide-learning">→ see slide</button></div>
+    <div data-i18n="s32" class="g-empty">No matching terms.</div>
+    </dl>
+  </div>
+</div>
+
+<!-- Presenter View (activated with ?presenter=1 or N key) -->
+<div id="presenter-view">
+  <div class="pv-header">
+    <div class="pv-counter"><span class="cur">01</span> / --</div>
+    <div class="pv-title">Loading…</div>
+    <div class="pv-section"><span class="num">00</span> setup</div>
+  </div>
+  <div class="pv-notes"></div>
+  <div class="pv-footer">
+    <div class="pv-next">NEXT → <b>—</b></div>
+    <div class="pv-clock"><span class="lab">Elapsed</span><span class="val elapsed">00:00</span></div>
+    <div class="pv-clock"><span class="lab">Clock</span><span class="val time">--:--</span></div>
+  </div>
+</div>
+
+<!-- =====================================================================
+     SLIDE DECK — each <section class="slide" data-section="..."> is one slide.
+     data-section must be one of the keys of UI.en.sections in the script below.
+     The first slide carries class="active". Keep <aside class="notes"> as the LAST child of a slide.
+===================================================================== -->
+<main class="deck">
+
+<section class="slide active" data-section="setup" data-qr>
+  <div class="title-grid solo">
+    <div>
+      <h1 class="anim d1">LLM <span class="c-green">Routing</span></h1>
+      <div class="pill-row anim d3">
+        <span class="pill green">FrugalGPT (2023)</span>
+        <span class="pill blue">RouteLLM (2024)</span>
+        <span class="pill amber">vLLM Semantic Router (2025)</span>
+        <span class="pill">LLMRouter (2026)</span>
+      </div>
+      <div class="meta-bar anim d3">
+        <span><b>Ted Kyi</b></span>
+        <span>September 12, 2026</span>
+      </div>
+    </div>
+  </div>
+</section>
+<section class="slide" data-section="setup">
+  <div class="kicker green anim">Setting the stage</div>
+  <h2 class="anim d1">Introduction</h2>
+  <div class="fig-frame wide dgv dgv-sm anim d1">
+    <iframe class="deck-anim dgv dgv-sm" id="anim-intro" data-anim-id="intro" data-anim-total="1"
+            data-src="assets/anim-intro.html?v=098cbfa3&amp;pause&amp;id=intro" title="Introduction: a router choosing one of three LLMs"></iframe>
+  </div>
+  <div class="dg-bullets anim d2"><ul class="clean">
+<li>Problem statement: given a choice of multiple LLMs with different capabilities and costs, route my prompt to the best LLM</li>
+<li>As people started using LLMs more widely and paying for inference, smarter choices of models became attractive</li>
+<li>LLM routing seems to be of wide interest</li>
+<li>There are numerous tools available</li>
+<li>However, this is not close to a solved problem. The ability of LLM routers today leaves a large gap to what’s theoretically possible.</li>
+</ul></div>
+</section>
+<section class="slide" data-section="setup">
+  <div class="kicker green anim">Introduction</div>
+  <h2 class="anim d1">A Brief History</h2>
+  <div class="card-grid cols-4 anim d2 big-tags">
+    <div class="card tagged green">
+      <span class="tag-label">2023</span>
+      <p><a href="#14">FrugalGPT</a>: first influential paper framing routing as a cost problem, using cascades of cheap-to-expensive models</p>
+    </div>
+    <div class="card tagged blue">
+      <span class="tag-label">2024</span>
+      <p><a href="#15">RouteLLM</a>: learns to route from human preference data, open-sourced trained routers and reusable benchmarks</p>
+    </div>
+    <div class="card tagged amber">
+      <span class="tag-label">2025</span>
+      <p>Wider adoption: routing shows up in production systems (<a href="#17">vLLM Semantic Router</a> launches); research diversifies into RL, uncertainty, and personalization-based routers</p>
+    </div>
+    <div class="card tagged purple">
+      <span class="tag-label">2026</span>
+      <p>Maturing and sobering up: unified infrastructure (<a href="#16">LLMRouter</a>), standardized benchmarks (<a href="https://arxiv.org/abs/2601.07206" rel="noopener" target="_blank">LLMRouterBench</a>), and evidence that today’s routers plateau well below what’s theoretically possible (<a href="https://arxiv.org/abs/2606.07587" rel="noopener" target="_blank">The Routing Plateau</a>)</p>
+    </div>
+  </div>
+  <div class="fine-print blue anim d3" style="margin-top:18px">The rest of this talk follows that arc: what routing tries to optimize, how it’s built, and how far it still has to go.</div>
+</section>
+<section class="slide" data-section="framing">
+  <div class="kicker anim">Framing the problem</div>
+  <h2 class="anim d1">Goal</h2>
+  <p class="lead anim d1">The goal of LLM routing has evolved and become more sophisticated</p>
+  <div class="fine-print green anim d2" style="margin:0 0 18px"><span class="fp-tag">Where it started</span>Earliest idea was simply: here’s my prompt, what is the cheapest LLM which can handle it?</div>
+  <div class="card-grid cols-3 anim d3 big-tags">
+    <div class="card tagged red">
+      <span class="tag-label">Complexity added · 1</span>
+      <p>When you consider the human cost of failures, incorrect answers, suboptimal answers, and hallucinations</p>
+    </div>
+    <div class="card tagged amber">
+      <span class="tag-label">Complexity added · 2</span>
+      <p>When tasks are agentic instead of one-shot</p>
+    </div>
+    <div class="card tagged blue">
+      <span class="tag-label">Complexity added · 3</span>
+      <p>In multi-turn or with other contextual info beyond the current prompt</p>
+    </div>
+  </div>
+</section>
+<section class="slide" data-section="framing">
+  <div class="kicker anim">Framing the problem</div>
+  <h2 class="anim d1">Metrics</h2>
+  <p class="lead anim d1">As the goal of LLM routing has become more complex, more factors can be included in the metric we’re trying to optimize</p>
+  <ul class="clean anim d2">
+    <li>For simple one-shot routing, basic metric to minimize is inference cost
+      <ul class="clean"><li>Can get a little more sophisticated and add penalty for inference time required</li></ul>
+    </li>
+    <li>Evolve to modeling the human/business cost to getting a task done, including verification, retries, etc.</li>
+  </ul>
+  <div class="math-box anim d2" style="margin-top:16px"><span class="mono">Incremental Value = (Increased probability of success * Value of success) - Incremental Task Cost</span></div>
+  <div class="fine-print blue anim d3"><span class="fp-tag">Net change</span>The net change in cost is increased inference fees less reduced human effort (such as verification)</div>
+</section>
+<section class="slide" data-section="taxonomy">
+  <div class="kicker blue anim">Router taxonomy</div>
+  <h2 class="anim d1">Workflow Options</h2>
+  <div class="pane" data-label="prior decision">
+  <div class="fig-frame wide dgv anim d1">
+    <iframe class="deck-anim dgv" id="anim-workflow-options-1" data-anim-id="workflow-options-1" data-anim-total="1"
+            data-src="assets/anim-workflow-options-1.html?v=74036e30&amp;pause&amp;id=workflow-options-1" title="Prior decision: the router picks one LLM before generation"></iframe>
+  </div>
+  <div class="dg-bullets anim d2"><ul class="clean"><li>Simplest workflow is to make a prior decision, selecting which LLM</li></ul></div>
+  </div>
+  <div class="pane" data-label="parallel runs">
+  <div class="fig-frame wide dgv anim d1">
+    <iframe class="deck-anim dgv" id="anim-workflow-options-2" data-anim-id="workflow-options-2" data-anim-total="2"
+            data-src="assets/anim-workflow-options-2.html?v=05523b24&amp;pause&amp;id=workflow-options-2" title="Parallel runs with an aggregate or vote"></iframe>
+  </div>
+  <div class="dg-bullets anim d2"><ul class="clean"><li>Expensive workflow step is to run multiple LLMs in parallel, when the value of a good answer is very high
+    <ul class="clean">
+<li>Consensus voting by the same LLM (e.g. best of 5) is a form of this</li>
+</ul></li></ul></div>
+  </div>
+  <div class="pane" data-label="escalate">
+  <div class="fig-frame wide dgv anim d1">
+    <iframe class="deck-anim dgv" id="anim-workflow-options-3" data-anim-id="workflow-options-3" data-anim-total="2"
+            data-src="assets/anim-workflow-options-3.html?v=af60c2c5&amp;pause&amp;id=workflow-options-3" title="Escalating to a costlier LLM while generating"></iframe>
+  </div>
+  <div class="dg-bullets anim d2"><ul class="clean"><li>Can integrate routing decisions while generating — e.g., use low model confidence to escalate to a costlier LLM</li></ul></div>
+  </div>
+  <div class="pane" data-label="verify">
+  <div class="fig-frame wide dgv anim d1">
+    <iframe class="deck-anim dgv" id="anim-workflow-options-4" data-anim-id="workflow-options-4" data-anim-total="2"
+            data-src="assets/anim-workflow-options-4.html?v=1f413747&amp;pause&amp;id=workflow-options-4" title="Verifying the draft, then accepting or escalating"></iframe>
+  </div>
+  <div class="dg-bullets anim d2"><ul class="clean"><li>Can pipeline a verifier/evaluator after generation to decide whether to accept response or escalate
+    <ul class="clean">
+<li>Escalation policies can use a wide variety of techniques, but simplest is redo prompt with a costlier LLM</li>
+</ul></li></ul></div>
+  </div>
+</section>
+<section class="slide" data-section="taxonomy" id="slide-stateful">
+  <div class="kicker blue anim">Router taxonomy</div>
+  <h2 class="anim d1">Statefulness</h2>
+  <div class="pane" data-label="stateless">
+  <div class="fig-frame wide dgv anim d1">
+    <iframe class="deck-anim dgv" id="anim-statefulness-1" data-anim-id="statefulness-1" data-anim-total="2"
+            data-src="assets/anim-statefulness-1.html?v=652636b3&amp;pause&amp;id=statefulness-1" title="Stateless routing: each prompt is scored on its own"></iframe>
+  </div>
+  <div class="dg-bullets anim d2"><ul class="clean"><li>Early routers were stateless, simply scoring the prompt and choosing an LLM</li></ul></div>
+  </div>
+  <div class="pane" data-label="with context">
+  <div class="fig-frame wide dgv anim d1">
+    <iframe class="deck-anim dgv" id="anim-statefulness-2" data-anim-id="statefulness-2" data-anim-total="2"
+            data-src="assets/anim-statefulness-2.html?v=f168163c&amp;pause&amp;id=statefulness-2" title="Stateful routing: context and history feed each decision"></iframe>
+  </div>
+  <div class="dg-bullets anim d2"><ul class="clean"><li>For agentic workflows, can make better decisions with more context of the larger problem, not just the current prompt
+    <ul class="clean">
+<li>Using an expensive LLM as a planner and a cheaper LLM for individual tasks is a simple, hard-coded form of adding context to routing decisions</li>
+</ul>
+
+<ul class="clean">
+<li>Optionally, Prompt A and its response may modify the context for subsequent prompts</li>
+</ul></li></ul></div>
+  </div>
+</section>
+<section class="slide" data-section="taxonomy" id="slide-learning">
+  <div class="kicker blue anim">Router taxonomy</div>
+  <h2 class="anim d1">Learning</h2>
+  <div class="pane" data-label="offline">
+  <div class="fig-frame wide dgv anim d1">
+    <iframe class="deck-anim dgv" id="anim-learning-1" data-anim-id="learning-1" data-anim-total="2"
+            data-src="assets/anim-learning-1.html?v=6d859031&amp;pause&amp;id=learning-1" title="Offline learning: train, freeze, then use"></iframe>
+  </div>
+  <div class="dg-bullets anim d2"><ul class="clean"><li>Simpler is to pre-train a router and use frozen model (offline learning)</li></ul></div>
+  </div>
+  <div class="pane" data-label="online">
+  <div class="fig-frame wide dgv anim d1">
+    <iframe class="deck-anim dgv" id="anim-learning-2" data-anim-id="learning-2" data-anim-total="2"
+            data-src="assets/anim-learning-2.html?v=440caeb7&amp;pause&amp;id=learning-2" title="Online learning: feedback updates the router"></iframe>
+  </div>
+  <div class="dg-bullets anim d2"><ul class="clean"><li>Some papers examine algorithms that learn as you use models and provide preference data (online learning)</li></ul></div>
+  </div>
+</section>
+<section class="slide" data-section="taxonomy">
+  <div class="kicker blue anim">Router taxonomy</div>
+  <h2 class="anim d1">Retraining</h2>
+  <div class="pane" data-label="from scratch">
+  <p class="lead dg-lead anim d1">Another dimension is what happens when new LLMs become available</p>
+  <div class="fig-frame wide dgv anim d1">
+    <iframe class="deck-anim dgv" id="anim-retraining-1" data-anim-id="retraining-1" data-anim-total="2"
+            data-src="assets/anim-retraining-1.html?v=361df93b&amp;pause&amp;id=retraining-1" title="Retraining from scratch when a new LLM arrives"></iframe>
+  </div>
+  <div class="dg-bullets anim d2"><ul class="clean"><li>Most routers need to be retrained from scratch</li></ul></div>
+  </div>
+  <div class="pane" data-label="clustering">
+  <div class="fig-frame wide dgv anim d1">
+    <iframe class="deck-anim dgv" id="anim-retraining-2" data-anim-id="retraining-2" data-anim-total="1"
+            data-src="assets/anim-retraining-2.html?v=066c764c&amp;pause&amp;id=retraining-2" title="With clustering, only the new LLM needs scoring"></iframe>
+  </div>
+  <div class="dg-bullets anim d2"><ul class="clean"><li>Some, such as ones using clustering, only require the new model to be scored. The highest scoring model for each cluster is the best.</li></ul></div>
+  </div>
+</section>
+<section class="slide" data-section="taxonomy" id="slide-decision">
+  <div class="kicker blue anim">Router taxonomy</div>
+  <h2 class="anim d1">Decision Algorithms</h2>
+  <div class="pane" data-label="difficulty">
+  <div class="fig-frame wide dgv anim d1">
+    <iframe class="deck-anim dgv" id="anim-decision-algorithms-1" data-anim-id="decision-algorithms-1" data-anim-total="2"
+            data-src="assets/anim-decision-algorithms-1.html?v=1ac410a1&amp;pause&amp;id=decision-algorithms-1" title="Difficulty-based routing"></iframe>
+  </div>
+  <div class="dg-bullets anim d2"><ul class="clean"><li><strong>Difficulty:</strong> estimate how hard the prompt is (e.g. a trained classifier) and send easy ones to a cheap model, hard ones to a costly model</li></ul></div>
+  </div>
+  <div class="pane" data-label="clustering">
+  <div class="fig-frame wide dgv anim d1">
+    <iframe class="deck-anim dgv" id="anim-decision-algorithms-2" data-anim-id="decision-algorithms-2" data-anim-total="1"
+            data-src="assets/anim-decision-algorithms-2.html?v=29b3099e&amp;pause&amp;id=decision-algorithms-2" title="Clustering-based routing"></iframe>
+  </div>
+  <div class="dg-bullets anim d2"><ul class="clean"><li><strong>Clustering:</strong> group prompts by similarity, then route each cluster to whichever model historically scores best on it</li></ul></div>
+  </div>
+  <div class="pane" data-label="RL">
+  <div class="fig-frame wide dgv anim d1">
+    <iframe class="deck-anim dgv" id="anim-decision-algorithms-3" data-anim-id="decision-algorithms-3" data-anim-total="2"
+            data-src="assets/anim-decision-algorithms-3.html?v=d2339746&amp;pause&amp;id=decision-algorithms-3" title="Reinforcement-learning routing"></iframe>
+  </div>
+  <div class="dg-bullets anim d2"><ul class="clean"><li><strong>RL:</strong> train the router with reinforcement learning, rewarding it for picking the model that balances quality and cost well</li></ul></div>
+  </div>
+  <div class="pane" data-label="uncertainty">
+  <div class="fig-frame wide dgv anim d1">
+    <iframe class="deck-anim dgv" id="anim-decision-algorithms-4" data-anim-id="decision-algorithms-4" data-anim-total="2"
+            data-src="assets/anim-decision-algorithms-4.html?v=115362cf&amp;pause&amp;id=decision-algorithms-4" title="Uncertainty-based escalation"></iframe>
+  </div>
+  <div class="dg-bullets anim d2"><ul class="clean"><li><strong>Uncertainty:</strong> let a model score its own confidence, and escalate to a stronger model whenever confidence is low</li></ul></div>
+  </div>
+  <div class="pane" data-label="user preference">
+  <div class="fig-frame wide dgv anim d1">
+    <iframe class="deck-anim dgv" id="anim-decision-algorithms-5" data-anim-id="decision-algorithms-5" data-anim-total="2"
+            data-src="assets/anim-decision-algorithms-5.html?v=56fca5d5&amp;pause&amp;id=decision-algorithms-5" title="User-preference routing"></iframe>
+  </div>
+  <div class="dg-bullets anim d2"><ul class="clean"><li><strong>User preference:</strong> learn from human ratings of which model’s answers people actually prefer, and route toward that pattern</li></ul><div class="fine-print amber" style="margin-top:14px">These are the most common building blocks — real routers often combine several.</div></div>
+  </div>
+</section>
+<section class="slide" data-section="measuring">
+  <div class="kicker red anim">Measuring routers</div>
+  <h2 class="anim d1">Benchmarks</h2>
+  <div class="anim d2"><ul class="clean">
+<li>Comparing routers requires a dataset of prompts with the ground-truth performance of every candidate model on each prompt</li>
+<li>Early routing papers borrowed general LLM benchmarks — MT-Bench, MMLU, GSM8K — as a stand-in for routing quality</li>
+<li>Purpose-built router benchmarks followed, scoring many models against many prompts so routers can be compared apples-to-apples (e.g. <a href="https://arxiv.org/abs/2403.12031" rel="noopener" target="_blank">RouterBench</a>, <a href="https://arxiv.org/abs/2601.07206" rel="noopener" target="_blank">LLMRouterBench</a>)</li>
+<li>Still unresolved: benchmarks are a fixed snapshot, but the model lineup keeps changing and a benchmark’s prompt mix rarely matches a given production workload</li>
+<li>This gap between benchmark results and real deployments is a big reason the “gap to oracle” problem (next section) persists</li>
+</ul></div>
+</section>
+<section class="slide" data-section="measuring" id="slide-oracle">
+  <div class="kicker red anim">Measuring routers</div>
+  <h2 class="anim d1">Oracle Performance</h2>
+  <div class="stat-strip anim d1">
+    <div class="stat-box red"><div class="big">0.23 pp</div><div class="lbl">spread among the top 15 routers on RouterBench: diverse designs, one shared ceiling</div></div>
+    <div class="stat-box amber"><div class="big">70–91%</div><div class="lbl">of the oracle gap comes from hard queries, which are only 11–35% of each benchmark</div></div>
+    <div class="stat-box blue"><div class="big">~20 pts</div><div class="lbl">oracle sits above the best router on LLMRouterBench (33 models)</div></div>
+  </div>
+  <div class="anim d2" style="font-size:.94em"><ul class="clean">
+<li>Several benchmarks score every prompt on every model in the pool, then report the oracle ceiling — the accuracy you would reach if you always picked the right model: <a href="https://arxiv.org/abs/2403.12031" rel="noopener" target="_blank">RouterBench</a> (Hu et al., 2024), <a href="https://arxiv.org/abs/2601.07206" rel="noopener" target="_blank">LLMRouterBench</a> (Li et al., 2026), <a href="https://arxiv.org/abs/2510.00202" rel="noopener" target="_blank">RouterArena</a> (Lu et al., ICLR 2026)</li>
+<li>“<a href="https://arxiv.org/abs/2606.07587" rel="noopener" target="_blank">The Routing Plateau: Understanding and Breaking the Accuracy Limits of LLM Routers</a>” (Lu et al., 2026) — 21 routing methods across five benchmarks
+    <ul class="clean">
+<li>On RouterBench the top 15 routers differ by 0.23 percentage points — diverse designs, one shared ceiling</li>
+<li>Plain kNN ranks in the top 2 on all five benchmarks</li>
+<li>Hard queries are 11–35% of each benchmark but account for 70–91% of the oracle gap</li>
+<li>Best remedy so far: 10× more training data, a stronger encoder, and end-to-end fine-tuning together add 2.13 pp and close 14.6% of the gap</li>
+</ul>
+</li>
+<li><a href="https://arxiv.org/abs/2601.07206" rel="noopener" target="_blank">LLMRouterBench</a> (400K+ instances, 21 datasets, 33 models): the best routers land a few points above the best single model, while the oracle sits roughly 20 points above the best router</li>
+</ul></div>
+</section>
+<section class="slide" data-section="measuring">
+  <div class="kicker red anim">Measuring routers</div>
+  <h2 class="anim d1">Failure Modes</h2>
+  <p class="lead anim d1">The “<a href="https://arxiv.org/abs/2603.04445" rel="noopener" target="_blank">Dynamic Model Routing and Cascading for Efficient LLM Inference: A Survey</a>” (2026) paper discusses a few failure modes:</p>
+  <div class="card-grid cols-4 anim d2 big-tags">
+    <div class="card tagged red">
+      <span class="tag-label">Failure mode 1</span>
+      <h3>Distribution shift</h3>
+    </div>
+    <div class="card tagged amber">
+      <span class="tag-label">Failure mode 2</span>
+      <h3>Router staleness</h3>
+    </div>
+    <div class="card tagged blue">
+      <span class="tag-label">Failure mode 3</span>
+      <h3>Cost of router errors</h3>
+    </div>
+    <div class="card tagged purple">
+      <span class="tag-label">Failure mode 4</span>
+      <h3>Routing collapse</h3>
+    </div>
+  </div>
+</section>
+<section class="slide" data-section="cases" id="slide-frugalgpt">
+  <div class="kicker green anim">Case study</div>
+  <h2 class="anim d1">FrugalGPT</h2>
+  <div class="pane">
+  <p class="lead anim d1" style="margin-bottom:10px">“FrugalGPT: How to Use Large Language Models While Reducing Cost and Improving Performance” — Chen et al. (2023), <a href="https://arxiv.org/abs/2305.05176" rel="noopener" target="_blank">arXiv:2305.05176</a></p>
+  <div class="card-grid cols-3 anim d2" style="margin-bottom:14px">
+    <div class="card tagged green">
+      <span class="tag-label">Strategy 1</span>
+      <h3>Prompt adaptation</h3>
+      <p>Reduce few-shot examples or combine queries</p>
+    </div>
+    <div class="card tagged blue">
+      <span class="tag-label">Strategy 2</span>
+      <h3>LLM approximation</h3>
+      <p>Cache or fine-tuned smaller model</p>
+    </div>
+    <div class="card tagged amber">
+      <span class="tag-label">Strategy 3</span>
+      <h3>LLM cascade</h3>
+    </div>
+  </div>
+  <div class="fig-frame wide anim d2">
+    <a class="fig-src" href="https://arxiv.org/abs/2305.05176" target="_blank" rel="noopener">From the FrugalGPT paper ↗</a>
+    <img src="assets/img/frugalgpt-cascade.png" alt="Diagram of an LLM cascade: a query is sent to GPT-J, then GPT-3, then GPT-4 in sequence, accepting the answer as soon as a scoring function is confident enough.">
+    <div class="fig-cap">(e) LLM cascade — escalate through GPT-J → GPT-3 → GPT-4 only as needed</div>
+  </div>
+  </div>
+  <div class="pane">
+  <div class="split image-left anim d2">
+    <div class="fig-frame tall">
+      <a class="fig-src" href="https://arxiv.org/abs/2305.05176" target="_blank" rel="noopener">From the FrugalGPT paper ↗</a>
+      <img src="assets/img/frugalgpt-cost-accuracy.png" alt="Scatter plot of accuracy versus cost in dollars for individual LLMs (CHATGPT, GPT-J, J1, GPT-Neo, FQ, CoHere, GPT-3, GPT-4) compared against the FrugalGPT cost-accuracy curve, which reaches higher accuracy than GPT-4 at a fraction of the cost.">
+      <div class="fig-cap">FrugalGPT’s curve dominates every individual model on the cost/accuracy trade-off</div>
+    </div>
+    <div>
+      <p class="lead">FrugalGPT’s cost-performance profile not only allowed less expensive inference, but even achieved better performance than the largest model. Results for CoQA on reading comprehension:</p>
+    </div>
+  </div>
+  </div>
+</section>
+<section class="slide" data-section="cases">
+  <div class="kicker green anim">Case study</div>
+  <h2 class="anim d1">RouteLLM</h2>
+  <p class="lead anim d1">“RouteLLM: Learning to Route LLMs with Preference Data” — Ong et al. (2024), <a href="https://arxiv.org/abs/2406.18665" rel="noopener" target="_blank">arXiv:2406.18665</a> · <a href="https://www.lmsys.org/blog/2024-07-01-routellm/" rel="noopener" target="_blank">LMSYS blog</a></p>
+  <div class="stat-strip anim d2">
+    <div class="stat-box"><div class="big">85%+</div><div class="lbl">cost cut on MT-Bench vs always calling GPT-4</div></div>
+    <div class="stat-box blue"><div class="big">45%</div><div class="lbl">cost cut on MMLU</div></div>
+    <div class="stat-box amber"><div class="big">35%</div><div class="lbl">cost cut on GSM8K, keeping about 95% of GPT-4's quality</div></div>
+  </div>
+  <div class="anim d3">
+    <ul class="clean">
+      <li>Learns a routing policy directly from human preference data (Chatbot Arena), instead of hand-tuned rules</li>
+      <li>Trained four router architectures — similarity-weighted ranking, matrix factorization, a BERT classifier, and a causal-LLM classifier — and open-sourced all of them</li>
+      <li>Cut cost by over 85% on MT-Bench, 45% on MMLU, and 35% on GSM8K versus always calling GPT-4, while keeping about 95% of GPT-4’s quality</li>
+      <li>One of the first routers released with reusable benchmarks and trained models — it became a common baseline for the work that followed</li>
+    </ul>
+  </div>
+</section>
+<section class="slide" data-section="cases" id="slide-llmrouter">
+  <div class="kicker green anim">Case study</div>
+  <h2 class="anim d1">LLMRouter</h2>
+  <div class="pane">
+  <p class="lead anim d1">“LLMRouter: Unified Infrastructure for Developing, Evaluating, and Deploying LLM Routers” (2026), <a href="https://arxiv.org/abs/2608.06867" rel="noopener" target="_blank">arXiv:2608.06867</a></p>
+  <div class="split equal anim d2">
+    <div>
+      <p>LLMRouter is interesting because it combines three different goals</p><div class="pill-row" style="margin:6px 0 14px"><span class="pill green">Cost efficiency</span><span class="pill green">Capability matching</span><span class="pill green">User preference</span></div>
+      <p>...in a unified framework</p><div class="pill-row" style="margin:6px 0 14px"><span class="pill blue">Single-turn</span><span class="pill blue">Multi-turn</span><span class="pill blue">Personalized</span></div>
+    </div>
+    <div class="fig-frame">
+      <a class="fig-src" href="https://arxiv.org/abs/2608.06867" target="_blank" rel="noopener">From the LLMRouter paper ↗</a>
+      <img src="assets/img/llmrouter-unified-formulation.png" alt="Diagram of LLMRouter's unified formulation: three motivating scenarios (cost efficiency, capability matching, user preference) feed into a routing state (query, persona, history) shared across single-turn, multi-turn, and personalized routing, which is scored by a router combining a context encoder and model encoder over LLM candidates.">
+      <div class="fig-cap">LLMRouter's unified formulation across single-turn, multi-turn, and personalized routing</div>
+    </div>
+  </div>
+  </div>
+  <div class="pane">
+  <div class="split image-left anim d2">
+    <div class="fig-frame tall">
+      <a class="fig-src" href="https://arxiv.org/abs/2608.06867" target="_blank" rel="noopener">From the LLMRouter paper ↗</a>
+      <img src="assets/img/llmrouter-architecture.png" alt="Architecture diagram of LLMRouter with six modules: Data Engine, Router Library, Router Trainer, Route Engine, Evaluation, and Deployment, connected in a pipeline from data curation through training to inference and deployment.">
+      <div class="fig-cap">Figure 3: Architecture of LLMRouter — six modules covering data, training, inference, evaluation, and deployment</div>
+    </div>
+    <div><p class="lead">LLMRouter treats routing as full infrastructure, not just a scoring function: a Data Engine builds training data, a Router Trainer fits the routing model, a Route Engine scores and dispatches each request at inference time, and separate Evaluation and Deployment layers plug into existing serving stacks.</p></div>
+  </div>
+  </div>
+</section>
+<section class="slide" data-section="cases" id="slide-vllm">
+  <div class="kicker green anim">Case study</div>
+  <h2 class="anim d1">vLLM Semantic Router</h2>
+  <div class="pane" data-label="milestones">
+  <p class="lead anim d1" style="max-width:none;margin-bottom:10px">Six milestones in about 14 months from April 2025 to June 2026. This product rapidly evolved from a fixed model choice to full lifecycle management of a Mixture-of-Models system. See the vLLM Blog post, “<a href="https://vllm.ai/blog/2026-07-21-vllm-sr-new-chapter-mom" rel="noopener" target="_blank">Beyond a Single Model: Building Mixture-of-Models Systems with vLLM Semantic Router</a>” (2026).</p>
+  <div class="split anim d2" style="grid-template-columns:.9fr 1.3fr;align-items:start">
+    <div class="fig-frame">
+      <a class="fig-src" href="https://vllm.ai/blog/2026-07-21-vllm-sr-new-chapter-mom" target="_blank" rel="noopener">From the vLLM blog ↗</a>
+      <img src="assets/img/vllm-semantic-router-milestones.png" alt="Five-stage evolution diagram: 1. Day 0 Model Choice, 2. IRIS v0.1 Signal to Decision, 3. Athena v0.2 Inference Control, 4. Themis v0.3 Stateful Runtime, 5. MOM Model Lifecycle.">
+    </div>
+    <table class="mini-table ">
+<thead><thead>
+<tr><th>Milestone</th><th>When</th><th>What changed</th></tr>
+</thead></thead>
+<tbody>
+<tr><td>Incubation</td><td>Apr 2025</td><td>Early semantic-routing prototypes began with Mixture-of-Models as the long-term system goal</td></tr>
+<tr><td>Initial release</td><td>Sep 2025</td><td>Intent-aware selection between fast and reasoning paths</td></tr>
+<tr><td>v0.1 Iris</td><td>Jan 2026</td><td>Signals, decisions, and route-scoped plugins replaced fixed classification</td></tr>
+<tr><td>v0.2 Athena</td><td>Mar 2026</td><td>Model selection, memory, RAG, long context, and multimodality expanded routing into an inference control system</td></tr>
+<tr><td>v0.3 Themis</td><td>Jun 2026</td><td>Stateful routing, projections, replay, protocol support, session continuity, and one production configuration contract made the system operable</td></tr>
+<tr><td>Fusion and Micro-Agent</td><td>Jun 2026</td><td>The router began choosing collaboration patterns, not only individual models</td></tr>
+</tbody>
+</table>
+  </div>
+  </div>
+  <div class="pane" data-label="selection algorithms">
+  <p class="lead anim d1" style="max-width:none;margin-bottom:6px;font-size:clamp(13.5px,1.12vw,16px)">As of mid-2026 the project documents 11 current selection algorithms, from simple nearest-neighbor voting to live metrics-blending — illustrating how much the decision-algorithm menu from earlier in this talk has grown in practice. A few earlier proposals (marked below) didn’t make it into the shipped algorithm set, but are kept here since they still map cleanly onto that taxonomy.</p>
+  <div class="anim d2"><table class="mini-table alg">
+<thead><tr><th>Family</th><th>Method</th><th>Where it fits in the taxonomy</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td>ML-based</td><td>KNN</td><td>Clustering · offline</td><td>Finds similar historical queries and lets nearby examples vote for the best model.</td></tr>
+<tr><td>ML-based</td><td>KMeans</td><td>Clustering · new models cheap</td><td>Clusters requests and assigns models based on cluster-level quality and efficiency patterns.</td></tr>
+<tr><td>ML-based</td><td>SVM</td><td>Difficulty classifier · offline</td><td>Learns nonlinear decision boundaries between model preferences using an RBF classifier.</td></tr>
+<tr><td>ML-based</td><td>MLP</td><td>Difficulty classifier · offline</td><td>Uses a neural router to predict the best model from embeddings, with efficient inference through Candle.</td></tr>
+<tr><td>Advanced</td><td>Static</td><td>No routing — fixed choice</td><td>Uses a fixed default model or declared order when predictability matters more than adaptation.</td></tr>
+<tr><td>Advanced</td><td>Latency-Aware</td><td>Metrics — latency in objective</td><td>Selects the fastest candidate from TPOT and TTFT percentile data when latency budgets dominate.</td></tr>
+<tr><td>Advanced</td><td>Multi Factor</td><td>Metrics · multi-signal</td><td>Balances quality, latency, cost, and load at once, with optional SLO filters.</td></tr>
+<tr class="deprecated"><td>Advanced</td><td>Elo *</td><td>User preference · online</td><td>Learns from user feedback and pairwise preferences using Bradley-Terry style rating updates.</td></tr>
+</tbody>
+</table></div>
+  </div>
+  <div class="pane" data-label="selection algorithms (cont.)">
+  <div class="anim d2"><table class="mini-table alg">
+<thead><tr><th>Family</th><th>Method</th><th>Where it fits in the taxonomy</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td>Advanced</td><td><a href="https://arxiv.org/abs/2409.19886" rel="noopener" target="_blank">RouterDC</a></td><td>Clustering / similarity · offline</td><td>Matches queries to model descriptions with dual-contrastive embedding similarity.</td></tr>
+<tr><td>Advanced</td><td><a href="https://arxiv.org/abs/2310.12963" rel="noopener" target="_blank">AutoMix</a></td><td>Uncertainty · cascade escalation</td><td>Starts with cheaper models and escalates based on self-verification to balance cost and quality.</td></tr>
+<tr><td>Advanced</td><td>Prompt</td><td>Difficulty / capability · LLM-judged</td><td>Lets a bounded helper model choose directly from the declared candidate models.</td></tr>
+<tr><td>Advanced</td><td>Hybrid</td><td>Combined blocks · metrics-weighted</td><td>Blends multiple selector scores such as quality, similarity, and cost with configurable weights.</td></tr>
+<tr class="deprecated"><td>Advanced</td><td>Thompson Sampling *</td><td>RL (bandit) · online</td><td>Balances exploration and exploitation online so routing can keep learning while serving production traffic.</td></tr>
+<tr class="deprecated"><td>Advanced</td><td><a href="https://arxiv.org/abs/2511.08590" rel="noopener" target="_blank">GMTRouter</a> *</td><td>User preference · multi-turn state</td><td>Personalizes model choice from multi-turn interaction history with graph-based routing.</td></tr>
+<tr class="deprecated"><td>Advanced</td><td><a href="https://arxiv.org/abs/2506.09033" rel="noopener" target="_blank">Router-R1</a> *</td><td>RL · multi-round state</td><td>Uses an external router model to reason about the request before choosing a downstream model.</td></tr>
+</tbody>
+</table></div>
+  <p class="fine-print anim d3" style="margin-top:14px">* No longer documented as a current vLLM Semantic Router algorithm — kept here to illustrate the taxonomy.</p>
+  </div>
+  <div class="pane" data-label="looper algorithms">
+  <p class="lead anim d1" style="max-width:none">Beyond single-model selection, the project also ships five “Looper” algorithms that orchestrate multiple models per request instead of picking just one:</p>
+  <div class="anim d2"><table class="mini-table alg">
+<thead><tr><th>Method</th><th>Where it fits in the taxonomy</th><th>What it does</th></tr></thead>
+<tbody>
+<tr><td>Confidence</td><td>Workflow = cascade with escalation policy</td><td>Escalates sequentially through models until confidence clears a threshold.</td></tr>
+<tr><td>Ratings</td><td>Workflow = parallel + aggregate</td><td>Gets one response from each candidate with bounded concurrency, similar to consensus voting.</td></tr>
+<tr><td>ReMoM</td><td>RL / multi-round · reasoning synthesis</td><td>Explores several reasoning paths across multiple rounds, then synthesizes a final answer.</td></tr>
+<tr><td>Fusion</td><td>Workflow = parallel + aggregate, panel + judge</td><td>Runs an analysis panel across models, then a judge/synthesis pass merges the results.</td></tr>
+<tr><td>Workflows</td><td>Workflow = planner + multi-step</td><td>Executes a bounded static or planner-generated multi-worker flow.</td></tr>
+</tbody>
+</table></div>
+  </div>
+</section>
+<section class="slide" data-section="outlook">
+  <div class="kicker blue anim">Wrap-up</div>
+  <h2 class="anim d1">Where This Leaves Us</h2>
+  <div class="card-grid cols-2 anim d2 big-tags">
+    <div class="card tagged green">
+      <span class="tag-label">Then → now</span>
+      <p>LLM routing has moved from a simple “pick the cheapest model that works” idea to a full discipline: goals, metrics, workflows, statefulness, learning, and evaluation are all now active design choices</p>
+    </div>
+    <div class="card tagged blue">
+      <span class="tag-label">In production</span>
+      <p>Production systems have followed: routing now ships as infrastructure (<a href="#16">LLMRouter</a>) and as part of the inference stack itself (<a href="#17">vLLM Semantic Router</a>), not just a research idea</p>
+    </div>
+    <div class="card tagged red">
+      <span class="tag-label">Not solved</span>
+      <p>But the field has not solved the problem: diverse router designs converge to a similar accuracy ceiling well below the oracle, and that gap has not meaningfully closed as more approaches are tried</p>
+    </div>
+    <div class="card tagged amber">
+      <span class="tag-label">What's next</span>
+      <p>What’s next: better evaluators may matter more than better routers, benchmarks need to track real production traffic and agentic workflows, and with the rapid pace of new model releases, routers that can handle new models without full retraining will be preferred</p>
+    </div>
+  </div>
+  <div class="fine-print blue anim d3" style="margin-top:16px">“The more I look at modern routing systems, the more I am convinced that the evaluator, rather than the router, is where the real competitive advantage is accumulating”<br><span class="mono" style="opacity:.85">— Pratik Bhavsar, <a href="https://pakodas.substack.com/p/llm-routers" rel="noopener" target="_blank">Pratik’s Pakodas</a></span></div>
+</section>
+<section class="slide" data-section="outlook">
+  <div class="kicker blue anim">Further reading</div>
+  <h2 class="anim d1">Reading List — Early / Foundational</h2>
+  <div class="pane">
+  <div class="card-grid cols-3 anim d2">
+    <div class="card tagged green">
+      <h3><a href="https://arxiv.org/abs/2309.15789" rel="noopener" target="_blank">Large Language Model Routing with Benchmark Datasets</a></h3>
+      <p style="font-size:clamp(12.5px,1.02vw,15px)">(Shnitzer et al., IBM, NeurIPS 2023 workshop / COLM 2024) — reframes routing as reusing existing benchmark datasets to train a router via binary classification, without needing labeled data for the new task.</p>
+      <p class="mono" style="font-size:.78em;color:var(--text-muted);margin-top:10px">Taxonomy: decision = difficulty (classifier trained on benchmark data) · workflow = single choice · offline learning · also a benchmarks story</p>
+    </div>
+    <div class="card tagged green">
+      <h3><a href="https://arxiv.org/abs/2306.02561" rel="noopener" target="_blank">LLM-Blender</a></h3>
+      <p style="font-size:clamp(12.5px,1.02vw,15px)">(Jiang, Ren &amp; Lin, 2023) — an ensembling/routing hybrid: pairwise ranking across candidate LLM outputs plus generative fusion of the top ones.</p>
+      <p class="mono" style="font-size:.78em;color:var(--text-muted);margin-top:10px">Taxonomy: workflow = run several models in parallel and aggregate · decision = user preference (pairwise ranking of outputs) · offline</p>
+    </div>
+    <div class="card tagged green">
+      <h3><a href="https://arxiv.org/abs/2310.12963" rel="noopener" target="_blank">AutoMix</a></h3>
+      <p style="font-size:clamp(12.5px,1.02vw,15px)">(Madaan et al., 2023) — few-shot self-verification: a small model answers, verifies its own confidence, and a POMDP-style policy decides whether to escalate.</p>
+      <p class="mono" style="font-size:.78em;color:var(--text-muted);margin-top:10px">Taxonomy: workflow = cascade with a verifier and escalation policy · decision = uncertainty (self-verification) · stateless</p>
+    </div>
+  </div>
+  </div>
+  <div class="pane">
+  <div class="card-grid cols-2 anim d2">
+    <div class="card tagged green">
+      <h3><a href="https://arxiv.org/abs/2404.14618" rel="noopener" target="_blank">HybridLLM</a></h3>
+      <p style="font-size:clamp(12.5px,1.02vw,15px)">(Ding et al., Microsoft, ICLR 2024) — trains a DeBERTa-based router to predict query difficulty and route to the right-sized model to meet a target quality bar. Easy to test because it's a clean binary/threshold decision.</p>
+      <p class="mono" style="font-size:.78em;color:var(--text-muted);margin-top:10px">Taxonomy: decision = difficulty · workflow = single choice · metrics = minimum cost at a target quality bar · offline</p>
+    </div>
+    <div class="card tagged green">
+      <h3><a href="https://arxiv.org/abs/2403.12031" rel="noopener" target="_blank">RouterBench: A Benchmark for Multi-LLM Routing System</a></h3>
+      <p style="font-size:clamp(12.5px,1.02vw,15px)">Addresses an important problem: how do you actually compare routers? RouterBench provides more than 405K inference outcomes from representative LLMs, a routing evaluation framework, and a theoretical formulation of the routing problem.</p>
+      <p class="mono" style="font-size:.78em;color:var(--text-muted);margin-top:10px">Taxonomy: benchmarks · supplies the per-model ground truth the gap-to-oracle analysis needs</p>
+    </div>
+  </div>
+  </div>
+</section>
+<section class="slide" data-section="outlook">
+  <div class="kicker blue anim">Further reading</div>
+  <h2 class="anim d1">Reading List — More Recent</h2>
+  <div class="pane">
+  <div class="card-grid cols-3 anim d2">
+    <div class="card tagged blue">
+      <h3><a href="https://arxiv.org/abs/2311.08692" rel="noopener" target="_blank">Zooter</a></h3>
+      <p style="font-size:clamp(12.5px,1.02vw,15px)">(Lu et al., 2024, NAACL) — distills a reward model's judgments into a lightweight routing policy (“routing to the expert” via reward-guided ensembling).</p>
+      <p class="mono" style="font-size:.78em;color:var(--text-muted);margin-top:10px">Taxonomy: decision = user preference (reward model distilled into the router) · workflow = single choice · offline</p>
+    </div>
+    <div class="card tagged blue">
+      <h3><a href="https://arxiv.org/abs/2410.03834" rel="noopener" target="_blank">GraphRouter</a></h3>
+      <p style="font-size:clamp(12.5px,1.02vw,15px)">(Feng, Shen &amp; You, ICLR 2025) — models routing as a graph problem over queries, tasks, and LLMs.</p>
+      <p class="mono" style="font-size:.78em;color:var(--text-muted);margin-top:10px">Taxonomy: decision = clustering / similarity, as a graph over queries, tasks and models · adds new models without full retraining</p>
+    </div>
+    <div class="card tagged blue">
+      <h3><a href="https://arxiv.org/abs/2410.10347" rel="noopener" target="_blank">Cascade Routing</a></h3>
+      <p style="font-size:clamp(12.5px,1.02vw,15px)">(Dekoninck et al., 2025) — unifies routing and cascading into one framework, letting the system skip/reorder models dynamically rather than committing to one model or a fixed cascade order.</p>
+      <p class="mono" style="font-size:.78em;color:var(--text-muted);margin-top:10px">Taxonomy: workflow = cascade and single choice unified · metrics = best quality under a cost budget</p>
+    </div>
+  </div>
+  </div>
+  <div class="pane">
+  <div class="card-grid cols-3 anim d2">
+    <div class="card tagged blue">
+      <h3><a href="https://arxiv.org/abs/2503.10657" rel="noopener" target="_blank">RouterEval</a></h3>
+      <p style="font-size:clamp(12.5px,1.02vw,15px)">(Huang et al., 2025) — a very large-scale benchmark (8,500+ LLMs, 200M+ performance records) used to study a “model-level scaling” effect: better routers keep improving as you add more candidate models to the pool.</p>
+      <p class="mono" style="font-size:.78em;color:var(--text-muted);margin-top:10px">Taxonomy: benchmarks · gap to oracle, and how it moves as the candidate pool grows</p>
+    </div>
+    <div class="card tagged blue">
+      <h3><a href="https://arxiv.org/abs/2502.08773" rel="noopener" target="_blank">UniRoute</a></h3>
+      <p style="font-size:clamp(12.5px,1.02vw,15px)">(Jitkrittum et al., 2026) — addresses the harder practical case of routing to LLMs that weren't available at training time, using feature vectors derived from model behavior.</p>
+      <p class="mono" style="font-size:.78em;color:var(--text-muted);margin-top:10px">Taxonomy: learning and retraining = models unseen at training time · decision = capability / difficulty features</p>
+    </div>
+    <div class="card tagged blue">
+      <h3><a href="https://arxiv.org/abs/2409.19886" rel="noopener" target="_blank">RouterDC: Query-Based Router by Dual Contrastive Learning for Assembling Large Language Models</a></h3>
+      <p style="font-size:clamp(12.5px,1.02vw,15px)">Moves toward multi-model routing rather than simply strong-vs-weak routing. The key problem they identify is that multiple LLMs may all be good for a particular query. RouterDC uses an encoder plus LLM representations and trains with dual contrastive learning, reporting improvements over existing routing methods on both in-distribution and OOD tasks.</p>
+      <p class="mono" style="font-size:.78em;color:var(--text-muted);margin-top:10px">Taxonomy: decision = clustering / similarity (contrastive embeddings) · workflow = single choice from many peers, not strong-vs-weak · offline</p>
+    </div>
+  </div>
+  </div>
+  <div class="pane">
+  <div class="card-grid cols-3 anim d2">
+    <div class="card tagged blue">
+      <h3><a href="https://arxiv.org/abs/2506.01048" rel="noopener" target="_blank">IRT-Router: Effective and Interpretable Multi-LLM Routing via Item Response Theory</a></h3>
+      <p style="font-size:clamp(12.5px,1.02vw,15px)">One of the more interesting recent methodological directions. Instead of treating the router as a generic classifier, they borrow Item Response Theory from psychometrics to explicitly model LLM capability, query characteristics and difficulty, and expected model performance. They evaluate on 20 LLMs and 12 datasets, emphasizing both performance and interpretability.</p>
+      <p class="mono" style="font-size:.78em;color:var(--text-muted);margin-top:10px">Taxonomy: decision = difficulty, modeled explicitly as model capability × query difficulty · offline · interpretability</p>
+    </div>
+    <div class="card tagged blue">
+      <h3><a href="https://arxiv.org/abs/2608.20316" rel="noopener" target="_blank">Pandora’s AI Model Router</a></h3>
+      <p style="font-size:clamp(12.5px,1.02vw,15px)">(DeepMind) — Cheap estimators (e.g., embedding-based predictors) are fast but noisy, while accurate estimators (e.g., fine-tuned models with access to retrieval results or partial reasoning traces) are expensive. They formalize this tradeoff as an instance of Pandora’s Box, the classical problem of optimal search with costly inspection. Under a Gaussian signal model, the resulting policies have closed-form value-of-information expressions that determine, for each specialist and input, whether refining the value estimate is worth its cost — the centralized policy is “Pandora’s Router,” extended to a decentralized setting, “Pandora’s Bidder,” where specialists independently decide whether to invest in self-assessment before accepting an offered price to claim a query.</p>
+      <p class="mono" style="font-size:.78em;color:var(--text-muted);margin-top:10px">Taxonomy: metrics = value of information against the cost of estimating it · workflow = verifier / escalation with costly inspection · decision = uncertainty</p>
+    </div>
+    <div class="card tagged blue">
+      <h3><a href="https://github.com/MilkThink-Lab/Awesome-Routing-LLMs" rel="noopener" target="_blank">Awesome-Routing-LLMs</a></h3>
+      <p style="font-size:clamp(12.5px,1.02vw,15px)">(GitHub, curated list, not a paper) — an actively maintained paper index for the Routing LLMs field, organized around pre-judgment routing (decide before generation), verification routing (adapt during generation), and memory-based routing (use historical context), plus system-level work on theory, benchmarks, and safety.</p>
+      <p class="mono" style="font-size:.78em;color:var(--text-muted);margin-top:10px">Taxonomy: meta · a map of the field rather than a single method</p>
+    </div>
+  </div>
+  </div>
+</section>
+<section class="slide" data-section="outlook">
+  <div class="kicker blue anim">Further reading</div>
+  <h2 class="anim d1">References</h2>
+  <div class="split equal anim d2" style="align-items:start"><ul class="clean" style="gap:8px"><li style="font-size:clamp(12px,1vw,14.5px)">Chen et al., “FrugalGPT: How to Use Large Language Models While Reducing Cost and Improving Performance” (2023) — <a href="https://arxiv.org/abs/2305.05176" rel="noopener" target="_blank">arXiv:2305.05176</a></li><li style="font-size:clamp(12px,1vw,14.5px)">Ong et al., “RouteLLM: Learning to Route LLMs with Preference Data” (2024) — <a href="https://arxiv.org/abs/2406.18665" rel="noopener" target="_blank">arXiv:2406.18665</a>; <a href="https://www.lmsys.org/blog/2024-07-01-routellm/" rel="noopener" target="_blank">LMSYS blog</a></li><li style="font-size:clamp(12px,1vw,14.5px)">“LLMRouter: Unified Infrastructure for Developing, Evaluating, and Deploying LLM Routers” (2026) — <a href="https://arxiv.org/abs/2608.06867" rel="noopener" target="_blank">arXiv:2608.06867</a></li><li style="font-size:clamp(12px,1vw,14.5px)">Hu et al., “RouterBench: A Benchmark for Multi-LLM Routing System” (2024) — <a href="https://arxiv.org/abs/2403.12031" rel="noopener" target="_blank">arXiv:2403.12031</a></li><li style="font-size:clamp(12px,1vw,14.5px)">“LLMRouterBench” (2026) — <a href="https://arxiv.org/abs/2601.07206" rel="noopener" target="_blank">arXiv:2601.07206</a></li><li style="font-size:clamp(12px,1vw,14.5px)">Lu et al., “RouterArena: An Open Platform for Comprehensive Comparison of LLM Routers” (ICLR 2026) — <a href="https://arxiv.org/abs/2510.00202" rel="noopener" target="_blank">arXiv:2510.00202</a></li><li style="font-size:clamp(12px,1vw,14.5px)">“The Routing Plateau: Understanding and Breaking the Accuracy Limits of LLM Routers” (2026) — <a href="https://arxiv.org/abs/2606.07587" rel="noopener" target="_blank">arXiv:2606.07587</a></li></ul><ul class="clean" style="gap:8px"><li style="font-size:clamp(12px,1vw,14.5px)">“Dynamic Model Routing and Cascading for Efficient LLM Inference: A Survey” (2026) — <a href="https://arxiv.org/abs/2603.04445" rel="noopener" target="_blank">arXiv:2603.04445</a></li><li style="font-size:clamp(12px,1vw,14.5px)">“Router-R1: Teaching LLMs Multi-Round Routing and Aggregation via Reinforcement Learning” (2025) — <a href="https://arxiv.org/abs/2506.09033" rel="noopener" target="_blank">arXiv:2506.09033</a></li><li style="font-size:clamp(12px,1vw,14.5px)">“GMTRouter” (2025) — <a href="https://arxiv.org/abs/2511.08590" rel="noopener" target="_blank">arXiv:2511.08590</a></li><li style="font-size:clamp(12px,1vw,14.5px)">Chen et al., “RouterDC: Query-Based Router by Dual Contrastive Learning for Assembling Large Language Models” (2024) — <a href="https://arxiv.org/abs/2409.19886" rel="noopener" target="_blank">arXiv:2409.19886</a></li><li style="font-size:clamp(12px,1vw,14.5px)">Madaan et al., “AutoMix: Automatically Mixing Language Models” (2023) — <a href="https://arxiv.org/abs/2310.12963" rel="noopener" target="_blank">arXiv:2310.12963</a></li><li style="font-size:clamp(12px,1vw,14.5px)">vLLM Blog, “Beyond a Single Model: Building Mixture-of-Models Systems with vLLM Semantic Router” (2026) — <a href="https://vllm.ai/blog/2026-07-21-vllm-sr-new-chapter-mom" rel="noopener" target="_blank">vllm.ai/blog</a></li><li style="font-size:clamp(12px,1vw,14.5px)">Bhavsar, P., “Pratik’s Pakodas” newsletter — <a href="https://pakodas.substack.com/p/llm-routers" rel="noopener" target="_blank">pakodas.substack.com/p/llm-routers</a></li></ul></div>
+</section>
+
+</main>
+
+<script>
+// ===========================================================================
+// 0. LANGUAGE ENGINE (EN default, PL via assets/i18n-pl.js; toggle with L or the button)
+// ===========================================================================
+const DECK_NAME = (document.querySelector('meta[name="deck-name"]') || {}).content || document.title;
+const UI = {
+  en: {
+    glossary: '📖 Glossary (G)', notes: '🎤 Notes (N)', dark: '🌙 Dark', light: '☀️ Light', lang: '🇵🇱 PL',
+    modeTalk: '🎯 Talk (M)', modeFull: '📄 Full (M)',
+    search: 'Search terms…', noNotes: 'No speaker notes for this slide.', end: '— end of deck —',
+    next: 'NEXT →', elapsed: 'Elapsed', clock: 'Clock', loading: 'Loading…', presenterTitle: '🎤 Presenter Notes — ' + DECK_NAME,
+    pill: (i, t) => `Step ${i} / ${t} · Press → for next step · Shift+→ skip slide`,
+    replay: '↻ Replay', step: 'step', slide: 'Slide',
+    sections: { setup: 'intro', framing: 'framing', taxonomy: 'taxonomy', measuring: 'measuring', cases: 'case studies', outlook: 'wrap-up' }   // one entry per data-section value, in deck order
+  },
+  pl: {
+    glossary: '📖 Słowniczek (G)', notes: '🎤 Notatki (N)', dark: '🌙 Ciemny', light: '☀️ Jasny', lang: '🇬🇧 EN',
+    modeTalk: '🎯 Prezentacja (M)', modeFull: '📄 Pełny (M)',
+    search: 'Szukaj haseł…', noNotes: 'Brak notatek prelegenta dla tego slajdu.', end: '— koniec prezentacji —',
+    next: 'DALEJ →', elapsed: 'Czas', clock: 'Zegar', loading: 'Ładowanie…', presenterTitle: '🎤 Notatki prelegenta — ' + DECK_NAME,
+    pill: (i, t) => `Krok ${i} / ${t} · → następny krok · Shift+→ pomiń slajd`,
+    replay: '↻ Powtórz', step: 'krok', slide: 'Slajd',
+    sections: { setup: 'start', framing: 'framing', taxonomy: 'taxonomy', measuring: 'measuring', cases: 'case studies', outlook: 'wrap-up' }
+  }
+};
+let LANG = new URLSearchParams(window.location.search).get('lang')
+  || localStorage.getItem('prh-lang')
+  || 'en';
+if (LANG !== 'pl') LANG = 'en';
+const PL = window.PL_DECK || {};
+const i18nEls = Array.from(document.querySelectorAll('[data-i18n]'));
+i18nEls.forEach(el => { el._en = el.innerHTML; });
+
+const ANIM_SRC = {};   // iframe id -> base src (e.g. assets/foo.html?pause)
+document.querySelectorAll('iframe[id]').forEach(f => { if (f.dataset.animTotal && !f.dataset.src) f.dataset.src = f.getAttribute('src') || ''; ANIM_SRC[f.id] = f.dataset.src || f.getAttribute('src'); });
+
+// ===========================================================================
+// 1. THEME ENGINE (Warm Light default + Dark toggle via T key or button)
+// ===========================================================================
+let currentTheme = new URLSearchParams(window.location.search).get('theme')
+  || localStorage.getItem('prh-theme')
+  || 'light';
+document.documentElement.setAttribute('data-theme', currentTheme);
+
+// Mobile mode: narrow screens, or touch phones held in landscape. Desktop never matches.
+const MOBILE_MQ = window.matchMedia('(max-width: 820px), (pointer: coarse) and (max-height: 500px)');
+function isMobile() { return MOBILE_MQ.matches; }
+document.documentElement.classList.toggle('mobile', isMobile());
+// On mobile the top-bar buttons show only their leading icon ("📖 Glossary (G)" → "📖")
+function chromeLabel(s) { return isMobile() ? s.split(' ')[0] : s; }
+
+function updateThemeButton() {
+  const btn = document.getElementById('theme-toggle');
+  if (btn) btn.textContent = chromeLabel(currentTheme === 'dark' ? UI[LANG].light : UI[LANG].dark);
+}
+function toggleTheme() {
+  currentTheme = currentTheme === 'dark' ? 'light' : 'dark';
+  document.documentElement.setAttribute('data-theme', currentTheme);
+  localStorage.setItem('prh-theme', currentTheme);
+  updateThemeButton();
+  updateModeButton();
+}
+document.getElementById('theme-toggle').addEventListener('click', e => {
+  e.stopPropagation();
+  toggleTheme();
+});
+updateThemeButton();
+
+// ===========================================================================
+// 1b. VIEW MODE ENGINE (Full offline default vs Talk live presentation; M key)
+// ===========================================================================
+let currentMode = new URLSearchParams(window.location.search).get('mode')
+  || localStorage.getItem('prh-mode')
+  || 'full';
+if (currentMode !== 'talk') currentMode = 'full';
+document.documentElement.setAttribute('data-mode', currentMode);
+
+function updateModeButton() {
+  const btn = document.getElementById('mode-toggle');
+  if (btn) btn.textContent = chromeLabel(currentMode === 'talk' ? UI[LANG].modeFull : UI[LANG].modeTalk);
+}
+function setMode(m, fromBroadcast) {
+  currentMode = m === 'talk' ? 'talk' : 'full';
+  document.documentElement.setAttribute('data-mode', currentMode);
+  localStorage.setItem('prh-mode', currentMode);
+  updateModeButton();
+  if (typeof slides !== 'undefined' && typeof current !== 'undefined') setReveal(current, false);
+  if (typeof channel !== 'undefined' && channel && !fromBroadcast) {
+    channel.postMessage({ p: isPresenter, type: 'mode', mode: currentMode });
+  }
+}
+function toggleMode() { setMode(currentMode === 'talk' ? 'full' : 'talk'); }
+document.getElementById('mode-toggle').addEventListener('click', e => {
+  e.stopPropagation();
+  toggleMode();
+});
+updateModeButton();
+
+// ===========================================================================
+// 3. SLIDE NAVIGATION + EMBEDDED ANIMATION SUB-STEP SYNC + PRESENTER MODE
+// ===========================================================================
+const isIframe = window.self !== window.top;
+const isPresenter = new URLSearchParams(window.location.search).get('presenter') === '1';
+const slides = Array.from(document.querySelectorAll('.slide'));
+const totalSlides = slides.length;
+
+// Generic reveal steps: elements with .reveal-step appear one per forward press
+// (elements sharing the same data-reveal-group reveal/hide together in one click)
+function revealEls(i) {
+  const inactive = currentMode === 'talk' ? '.full-only' : '.talk-only';
+  return Array.from(slides[i].querySelectorAll('.reveal-step')).filter(el => !el.closest(inactive) && !el.closest('.pane:not(.on)'));
+}
+function setReveal(i, all) {
+  Array.from(slides[i].querySelectorAll('.reveal-step')).forEach(el => el.classList.toggle('shown', all));
+}
+slides.forEach((_, i) => setReveal(i, false));
+
+// Parts (panes). paneIdx[i] is the visible part of slide i. Stepping order on one slide: reveal steps of the visible
+// part -> next part -> animation steps -> next slide (and the reverse for ←).
+function paneEls(i) { return Array.from(slides[i].querySelectorAll(':scope > .pane')); }
+const paneIdx = slides.map(() => 0);
+let animsReady = false;   // EMBEDDED_ANIMS is defined further down
+const showAllParts = () => document.documentElement.classList.contains('show-parts');
+function showPane(i, k, withReveals) {
+  const ps = paneEls(i);
+  if (!ps.length) return;
+  paneIdx[i] = k;
+  ps.forEach((p, j) => { p.classList.toggle('on', j === k); p.dataset.showLabel = p.dataset.label || ('Part ' + (j + 1)); });
+  ps[k].querySelectorAll('.reveal-step').forEach(el => el.classList.toggle('shown', withReveals));
+  slides[i].querySelectorAll('.part-nav button').forEach((b, j) => { b.classList.toggle('on', j === k); if (j === k) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
+  if (animsReady) {   // an animation inside this part restarts at its first step (or ends on its last when we arrive backwards)
+    ps[k].querySelectorAll('iframe[data-anim-total]').forEach(f => {
+      const a = EMBEDDED_ANIMS.find(x => x.iframe === f);
+      if (a) { a.idx = withReveals ? a.total - 1 : 0; updateAnimPill(a); sendAnimCmd(a, 'goto', a.idx); }
+    });
+    if (typeof updateMobileNav === 'function' && i === current) updateMobileNav();
+  }
+  const ind = slides[i].querySelector('.part-ind');
+  if (ind) { const lab = ps[k].dataset.label; ind.textContent = (lab ? lab + ' · ' : '') + (k + 1) + '/' + ps.length; }
+}
+slides.forEach((s, i) => {
+  const ps = paneEls(i);
+  if (!ps.length) return;
+  if (!s.querySelector('.part-ind')) { const h = s.querySelector('h2'); if (h) { const sp = document.createElement('span'); sp.className = 'part-ind'; h.appendChild(sp); } }
+  if (!s.querySelector('.part-nav')) {
+    const h = s.querySelector('h2');
+    if (h) {
+      const nav = document.createElement('span'); nav.className = 'part-nav'; nav.setAttribute('role', 'group'); nav.setAttribute('aria-label', 'Parts');
+      ps.forEach((p, j) => {
+        const b = document.createElement('button'); b.type = 'button';
+        b.title = (p.dataset.label ? p.dataset.label + ' — ' : '') + 'part ' + (j + 1) + ' of ' + ps.length;
+        b.setAttribute('aria-label', b.title);
+        b.addEventListener('click', ev => { ev.stopPropagation(); if (isPresenter || showAllParts()) return; if (j !== paneIdx[i]) showPane(i, j, j < paneIdx[i]); b.blur(); });
+        nav.appendChild(b);
+      });
+      h.appendChild(nav);
+    }
+  }
+  showPane(i, 0, false);
+});
+slides.forEach((s, i) => { s.dataset.n = (i + 1) + ' / ' + totalSlides; });   // printed on every page
+const HAS_PARTS = slides.some((s, i) => paneEls(i).length || s.querySelector('.reveal-step') || [...s.querySelectorAll('iframe[data-anim-total]')].some(f => +f.dataset.animTotal > 1));   // is there anything the All view would add?
+function setParts(on) {
+  document.documentElement.classList.toggle('show-parts', on);
+  const b = document.getElementById('parts-toggle'); if (b) b.setAttribute('aria-pressed', on);
+  slides.forEach(s => { s.scrollTop = 0; });
+  if (animsReady) {   // show-all: every animation shows its finished frame; back to one part: the visible one replays
+    syncFrames();
+    if (on) EMBEDDED_ANIMS.forEach(showStills);
+    else { const a = getAnimForSlide(current); if (a) { a.idx = 0; updateAnimPill(a); sendAnimCmd(a, 'goto', 0); } }
+  }
+}
+if (HAS_PARTS) {
+  const b = document.getElementById('parts-toggle');
+  if (b) { b.hidden = false; b.addEventListener('click', () => setParts(!showAllParts())); }
+  if (new URLSearchParams(location.search).get('parts') === 'all') setParts(true);
+}
+
+// Every <iframe data-anim-total="N" data-anim-id="x"> inside a slide is a stepped animation: the deck forwards
+// → / ← to it (via postMessage) until its last step, then moves to the next slide. See assets/anim-template.html.
+const EMBEDDED_ANIMS = Array.from(document.querySelectorAll('iframe[data-anim-total]')).map(f => ({
+  slideIdx: slides.indexOf(f.closest('.slide')),
+  iframe: f,
+  pillId: null,
+  cmdType: 'anim-cmd',
+  stateType: 'anim-state',
+  keyType: 'anim-key',
+  id: f.dataset.animId || f.id,
+  idx: 0,
+  total: parseInt(f.dataset.animTotal, 10) || 1
+}));
+// An animation only counts while it is on screen: not when it sits in a part (.pane) that is currently hidden.
+function getAnimForSlide(slideIdx) {
+  return EMBEDDED_ANIMS.find(a => a.slideIdx === slideIdx && !(a.iframe && a.iframe.closest('.pane:not(.on)'))) || null;
+}
+animsReady = true;
+
+// Memory: only the animations of the current slide and its two neighbors are loaded; the others are dropped again.
+// location.replace (instead of changing src) keeps these loads out of the browser's Back button.
+let framesOn = false;   // set once the first slide is known
+function loadFrame(a) {
+  if (a.live) return; a.live = true;
+  const f = a.iframe;
+  if (!f.getAttribute('src')) f.src = f.dataset.src;
+  else f.contentWindow.location.replace(new URL(f.dataset.src, document.baseURI).href);
+}
+function dropFrame(a) { if (!a.live) return; a.live = false; a.iframe.contentWindow.location.replace('about:blank'); }
+function syncFrames() {
+  if (!framesOn || isPresenter) return;
+  EMBEDDED_ANIMS.forEach(a => {
+    const near = Math.abs(a.slideIdx - current) <= 1;
+    if (a.busy || a.noStills || (near && !(showAllParts() && a.stills))) loadFrame(a); else dropFrame(a);   // All view: the stills are enough
+  });
+}
+// Get the stills of every animation (for printing the deck), a few at a time.
+async function loadAllStills() {
+  const todo = EMBEDDED_ANIMS.filter(a => !a.stills && !a.noStills);
+  while (todo.length) {
+    const set = todo.splice(0, 4);
+    set.forEach(a => { a.busy = true; if (a.live) showStills(a); else loadFrame(a); });
+    for (let t = 0; t < 80 && set.some(a => !a.stills); t++) await new Promise(r => setTimeout(r, 50));   // at most 4 s
+    set.forEach(a => { a.busy = false; if (!a.stills) a.noStills = true; });   // an older animation page: keep it loaded, showing its last step
+    syncFrames();
+  }
+  EMBEDDED_ANIMS.forEach(a => { if (a.stills) cropStills(a.stills); });
+}
+
+// All view: ask an animation for still pictures of its steps and show them instead of it. An animation page made before
+// this feature does not answer; it then simply stays on its finished last step.
+function showStills(a) {
+  if (isPresenter) return;
+  if (a.stills) { cropStills(a.stills); return; }
+  sendAnimCmd(a, 'end'); sendAnimCmd(a, 'stills');
+}
+function buildStills(a, d) {
+  if (a.stills || !a.iframe) return;
+  const box = document.createElement('div'); box.className = 'still-list';
+  box.innerHTML = d.stills.map(s => `<div class="still"><div class="still-pic">${s.svg}</div><div class="still-cap">${s.caps.map(c => `<div>${d.total > 1 ? `<div class="sl"><i>${c.n}</i>${c.label}</div>` : ''}${c.caption}</div>`).join('')}</div></div>`).join('');
+  a.iframe.after(box); a.iframe.parentNode.classList.add('has-stills'); a.stills = box;
+  cropStills(box); syncFrames();
+}
+function cropStills(box) {   // cut the empty space above and below each picture (needs it on screen to measure)
+  if (!showAllParts()) return;
+  box.querySelectorAll('.still-pic > svg:not([data-cropped])').forEach(s => {
+    const v = s.viewBox.baseVal; let b; try { b = s.getBBox(); } catch (e) { return; }
+    if (!b.height) return;
+    const y0 = Math.max(v.y, b.y - 10), y1 = Math.min(v.y + v.height, b.y + b.height + 10);
+    s.setAttribute('viewBox', `${v.x} ${y0} ${v.width} ${y1 - y0}`); s.setAttribute('data-cropped', '');
+  });
+}
+// Print: always in light colors. The button prints the whole deck; the browser's own command prints what is on screen.
+let themeBeforePrint = null;
+addEventListener('beforeprint', () => { themeBeforePrint = document.documentElement.getAttribute('data-theme'); document.documentElement.setAttribute('data-theme', 'light'); });
+addEventListener('afterprint', () => { if (themeBeforePrint) document.documentElement.setAttribute('data-theme', themeBeforePrint); themeBeforePrint = null; if (!PRINT_DECK) document.documentElement.classList.remove('print-deck'); });
+const PRINT_DECK = new URLSearchParams(location.search).get('print') === 'deck';   // ?print=deck: the browser's print command prints everything
+if (PRINT_DECK) { setParts(true); document.documentElement.classList.add('print-deck'); }
+document.getElementById('print-btn').addEventListener('click', async e => {
+  e.stopPropagation(); e.currentTarget.blur();
+  await loadAllStills();
+  if (document.fonts) await document.fonts.ready;
+  document.documentElement.classList.add('print-deck'); window.print();
+});
+
+let current = 0;
+
+const SECTION_NUMS = Object.fromEntries(Object.keys(UI.en.sections).map((k, i) => [k, String(i).padStart(2, '0')]));
+function sectionLabel(section) {
+  const key = SECTION_NUMS[section] ? section : 'setup';
+  return { num: SECTION_NUMS[key], name: UI[LANG].sections[key] };
+}
+
+function pad(n) { return String(n).padStart(2, '0'); }
+
+function sendAnimCmd(anim, action, index) {
+  if (anim && anim.iframe && anim.iframe.contentWindow) {
+    anim.iframe.contentWindow.postMessage({ type: anim.cmdType, action, index }, '*');
+  }
+}
+
+// Mobile bottom bar: replay only on animation slides; position shows the animation step there
+function updateMobileNav() {
+  const anim = getAnimForSlide(current);
+  document.getElementById('mn-replay').hidden = !anim;
+  document.getElementById('mn-pos').textContent = anim
+    ? `${UI[LANG].step} ${anim.idx + 1}/${anim.total}`
+    : `${pad(current + 1)} / ${pad(totalSlides)}`;
+}
+
+function updateAnimPill(anim) {
+  if (anim && anim.slideIdx === current) updateMobileNav();
+  if (!anim || !anim.pillId) return;
+  const pill = document.getElementById(anim.pillId);
+  if (pill) pill.textContent = UI[LANG].pill(anim.idx + 1, anim.total);
+}
+
+window.addEventListener('message', e => {
+  const d = e.data;
+  if (!d) return;
+  if (d.type === 'anim-ready') {   // an animation finished loading: start it if it is the one on screen
+    const r = EMBEDDED_ANIMS.find(x => x.id === d.id);
+    if (r && (showAllParts() || r.busy)) showStills(r);
+    else if (r && r.slideIdx === current && getAnimForSlide(current) === r) sendAnimCmd(r, 'goto', r.idx);
+    return;
+  }
+  if (d.type === 'anim-stills') { const r = EMBEDDED_ANIMS.find(x => x.id === d.id && x.iframe && x.iframe.contentWindow === e.source); if (r) buildStills(r, d); return; }
+  for (const anim of EMBEDDED_ANIMS) {
+    if (d.type === anim.stateType && (!d.id || d.id === anim.id)) {
+      anim.idx = d.index;
+      anim.total = d.total || anim.total;
+      updateAnimPill(anim);
+      return;
+    }
+    if (d.type === anim.keyType && (!d.id || d.id === anim.id)) {
+      if (d.key === 'ArrowRight') stepForward(Boolean(d.shiftKey));
+      else if (d.key === 'ArrowLeft') stepBackward(Boolean(d.shiftKey));
+      else if (d.key === 't' || d.key === 'T') toggleTheme();
+      else if (d.key === 'n' || d.key === 'N') openPresenter();
+      else if (d.key === 'l' || d.key === 'L') toggleLang();
+      else if (d.key === 'm' || d.key === 'M') toggleMode();
+      else if (d.key === 'g' || d.key === 'G') toggleGlossary();
+      return;
+    }
+  }
+});
+
+function updateChrome() {
+  const slide = slides[current];
+  const section = slide.dataset.section || 'setup';
+  const lbl = sectionLabel(section);
+  document.querySelector('#topbar .section-marker').innerHTML =
+    `<span class="num">${lbl.num}</span> ${lbl.name}`;
+  document.querySelector('#topbar .counter').innerHTML =
+    `<span class="cur">${pad(current + 1)}</span> / ${pad(totalSlides)}<span class="caret">▾</span>`;
+  document.getElementById('progress').style.width =
+    ((current / Math.max(totalSlides - 1, 1)) * 100) + '%';
+  updateMobileNav();
+  updateSlideQr();
+}
+
+const channel = ('BroadcastChannel' in window) ? new BroadcastChannel('deck:' + location.pathname) : null;
+let suppressBroadcast = false;
+let presenterStart = null;
+
+function goTo(n) {
+  if (n < 0 || n >= totalSlides || n === current) return;
+  const prev = current;
+  slides[prev].classList.remove('active');
+  slides[prev].classList.add('exiting');
+  current = n;
+  slides[current].classList.add('active');
+  setTimeout(() => slides[prev].classList.remove('exiting'), 360);
+  slides[current].scrollTop = 0;
+
+  setReveal(current, prev > current);
+  { const ps = paneEls(current), stepBack = current === prev - 1;   // only a single step back lands on the last part; jumps start at part 1
+    if (ps.length) showPane(current, stepBack ? ps.length - 1 : 0, stepBack); }
+
+  syncFrames();
+  const activeAnim = getAnimForSlide(current);
+  if (showAllParts() && !isPresenter) {
+    EMBEDDED_ANIMS.filter(a => a.slideIdx === current).forEach(showStills);
+  } else if (activeAnim && !isPresenter) {
+    const startStep = prev < current ? 0 : (activeAnim.total - 1);
+    activeAnim.idx = startStep;
+    updateAnimPill(activeAnim);
+    sendAnimCmd(activeAnim, 'goto', startStep);
+  }
+
+  updateChrome();
+  if (history.replaceState) history.replaceState(null, '', '#' + (current + 1));
+  if (channel && !suppressBroadcast) channel.postMessage({ p: isPresenter, type: 'goto', slide: current });
+  renderPresenter();
+}
+
+function stepForward(skipSubsteps = false) {
+  if (!isPresenter && !skipSubsteps && !showAllParts()) {
+    const els = revealEls(current);
+    const hidden = els.find(el => !el.classList.contains('shown'));
+    if (hidden) {
+      const grp = hidden.dataset.revealGroup;
+      if (grp) els.filter(el => el.dataset.revealGroup === grp).forEach(el => el.classList.add('shown'));
+      else hidden.classList.add('shown');
+      return;
+    }
+  }
+  const activeAnim = getAnimForSlide(current);
+  if (!isPresenter && !skipSubsteps && !showAllParts() && activeAnim && activeAnim.idx < activeAnim.total - 1) {
+    activeAnim.idx += 1;
+    updateAnimPill(activeAnim);
+    sendAnimCmd(activeAnim, 'goto', activeAnim.idx);
+    return;
+  }
+  if (!isPresenter && !skipSubsteps && !showAllParts()) {
+    const ps = paneEls(current);
+    if (ps.length && paneIdx[current] < ps.length - 1) { showPane(current, paneIdx[current] + 1, false); return; }
+  }
+  goTo(current + 1);
+}
+
+function stepBackward(skipSubsteps = false) {
+  if (!isPresenter && !skipSubsteps && !showAllParts()) {
+    const els = revealEls(current);
+    const shown = els.filter(el => el.classList.contains('shown')).pop();
+    if (shown) {
+      const grp = shown.dataset.revealGroup;
+      if (grp) els.filter(el => el.dataset.revealGroup === grp).forEach(el => el.classList.remove('shown'));
+      else shown.classList.remove('shown');
+      return;
+    }
+  }
+  const activeAnim = getAnimForSlide(current);
+  if (!isPresenter && !skipSubsteps && !showAllParts() && activeAnim && activeAnim.idx > 0) {
+    activeAnim.idx -= 1;
+    updateAnimPill(activeAnim);
+    sendAnimCmd(activeAnim, 'goto', activeAnim.idx);
+    return;
+  }
+  if (!isPresenter && !skipSubsteps && !showAllParts()) {
+    const ps = paneEls(current);
+    if (ps.length && paneIdx[current] > 0) { showPane(current, paneIdx[current] - 1, true); return; }
+  }
+  goTo(current - 1);
+}
+
+
+// ---- Slide menu: click the counter (or press S) to list every slide and jump to one ----
+const slideMenuEl = document.createElement('div');
+slideMenuEl.id = 'slide-menu';
+slideMenuEl.innerHTML = '<div class="sm-backdrop"></div><div class="sm-panel" role="listbox" aria-label="Slides"></div>';
+document.body.appendChild(slideMenuEl);
+const smPanel = slideMenuEl.querySelector('.sm-panel');
+let smSel = 0;
+function slideTitle(s) {
+  const h = s.querySelector('h2') || s.querySelector('h1');
+  if (!h) return 'Slide';
+  const c = h.cloneNode(true); c.querySelectorAll('.part-ind, .part-nav').forEach(x => x.remove());
+  return c.textContent.replace(/\s+/g, ' ').trim() || 'Slide';
+}
+function buildSlideMenu() {
+  let html = '', lastSec = null;
+  slides.forEach((s, i) => {
+    const sec = s.dataset.section || 'setup';
+    if (sec !== lastSec) { const l = sectionLabel(sec); html += `<div class="sm-sec">${l.num} ${l.name}</div>`; lastSec = sec; }
+    const np = paneEls(i).length;
+    html += `<button type="button" class="sm-item${i === current ? ' cur' : ''}" data-i="${i}" role="option"><span class="n">${i + 1}</span><span>${slideTitle(s).replace(/</g, '&lt;')}</span>${np ? `<span class="parts">${np} parts</span>` : ''}</button>`;
+  });
+  smPanel.innerHTML = html;
+}
+const slideMenuOpen = () => slideMenuEl.classList.contains('open');
+function selectMenuItem(i, scroll) {
+  smSel = Math.max(0, Math.min(totalSlides - 1, i));
+  smPanel.querySelectorAll('.sm-item').forEach(b => b.classList.toggle('sel', +b.dataset.i === smSel));
+  if (scroll) { const el = smPanel.querySelector('.sm-item.sel'); if (el) el.scrollIntoView({ block: 'nearest' }); }
+}
+function toggleSlideMenu(force) {
+  const open = force === undefined ? !slideMenuOpen() : force;
+  if (open === slideMenuOpen()) return;
+  if (open) {
+    buildSlideMenu();
+    const tb = document.getElementById('topbar').getBoundingClientRect();
+    smPanel.style.top = (tb.bottom + 6) + 'px';
+    slideMenuEl.classList.add('open');
+    selectMenuItem(current, false);
+    const cur = smPanel.querySelector('.sm-item.cur'); if (cur) cur.scrollIntoView({ block: 'center' });
+  } else {
+    slideMenuEl.classList.remove('open');
+  }
+}
+slideMenuEl.querySelector('.sm-backdrop').addEventListener('click', () => toggleSlideMenu(false));
+smPanel.addEventListener('click', e => {
+  const b = e.target.closest('.sm-item'); if (!b) return;
+  toggleSlideMenu(false); goTo(+b.dataset.i);
+});
+smPanel.addEventListener('mousemove', e => { const b = e.target.closest('.sm-item'); if (b && +b.dataset.i !== smSel) selectMenuItem(+b.dataset.i, false); });
+if (!isIframe && !isPresenter) document.querySelector('#topbar .counter').addEventListener('click', () => toggleSlideMenu());
+document.addEventListener('keydown', e => {
+  if (isIframe || isPresenter || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (slideMenuOpen()) {
+    if (e.key === 'Escape' || e.key === 's' || e.key === 'S') toggleSlideMenu(false);
+    else if (e.key === 'ArrowDown' || e.key === 'ArrowRight') selectMenuItem(smSel + 1, true);
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') selectMenuItem(smSel - 1, true);
+    else if (e.key === 'Home') selectMenuItem(0, true);
+    else if (e.key === 'End') selectMenuItem(totalSlides - 1, true);
+    else if (e.key === 'Enter') { const i = smSel; toggleSlideMenu(false); goTo(i); }
+    e.preventDefault(); e.stopImmediatePropagation();
+    return;
+  }
+  if ((e.key === 's' || e.key === 'S') && !glossaryOpen()) { e.preventDefault(); toggleSlideMenu(true); }
+}, true);
+
+// ---- Glossary ----
+const glossaryEl = document.getElementById('glossary');
+function glossaryOpen() { return glossaryEl.classList.contains('open'); }
+function toggleGlossary(force) {
+  const open = force === undefined ? !glossaryOpen() : force;
+  glossaryEl.classList.toggle('open', open);
+  if (open) { const q = document.getElementById('g-search'); q.focus(); q.select(); }
+  else document.activeElement && document.activeElement.blur();
+}
+document.getElementById('glossary-btn').addEventListener('click', () => toggleGlossary());
+glossaryEl.querySelector('.g-backdrop').addEventListener('click', () => toggleGlossary(false));
+glossaryEl.querySelector('.g-close').addEventListener('click', () => toggleGlossary(false));
+document.getElementById('g-search').addEventListener('input', e => {
+  const q = e.target.value.trim().toLowerCase();
+  let shown = 0;
+  glossaryEl.querySelectorAll('.g-item').forEach(it => {
+    const hit = !q || it.textContent.toLowerCase().includes(q);
+    it.style.display = hit ? '' : 'none';
+    if (hit) shown++;
+  });
+  glossaryEl.querySelector('.g-empty').style.display = shown ? 'none' : 'block';
+});
+glossaryEl.querySelectorAll('.g-goto').forEach(b => b.addEventListener('click', () => {
+  const g = b.dataset.goto;
+  const idx = /^\d+$/.test(g) ? parseInt(g, 10) - 1 : slides.findIndex(s => s.id === g);
+  toggleGlossary(false);
+  if (idx >= 0) goTo(idx);
+}));
+
+document.addEventListener('keydown', e => {
+  if (isIframe || isPresenter) return;
+  if (glossaryOpen()) {
+    if (e.key === 'Escape') { e.preventDefault(); toggleGlossary(false); }
+    e.stopImmediatePropagation();   // block slide navigation while open
+    return;
+  }
+  if ((e.key === 'g' || e.key === 'G') && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    e.preventDefault();
+    toggleGlossary(true);
+  }
+}, true);
+
+document.addEventListener('keydown', e => {
+  if (isIframe) return;
+  if (showAllParts() && !isPresenter && ['ArrowDown', 'ArrowUp', 'PageDown', 'PageUp'].includes(e.key)) {   // All view: read down the slide first
+    const s = slides[current], down = e.key.endsWith('Down'), room = down ? s.scrollTop + s.clientHeight < s.scrollHeight - 4 : s.scrollTop > 0;
+    if (room || e.key.startsWith('Arrow')) { e.preventDefault(); s.scrollBy({ top: (down ? 1 : -1) * (e.key.startsWith('Page') ? s.clientHeight * .85 : 110), behavior: 'smooth' }); return; }
+  }
+  if (e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') {
+    e.preventDefault();
+    stepForward(e.shiftKey);
+  } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+    e.preventDefault();
+    stepBackward(e.shiftKey);
+  } else if (e.key === 'Home') {
+    e.preventDefault();
+    goTo(0);
+  } else if (e.key === 'End') {
+    e.preventDefault();
+    goTo(totalSlides - 1);
+  } else if (e.key === 't' || e.key === 'T') {
+    toggleTheme();
+  } else if (e.key === 'l' || e.key === 'L') {
+    toggleLang();
+  } else if (e.key === 'm' || e.key === 'M') {
+    toggleMode();
+  } else if (e.key === 'n' || e.key === 'N') {
+    e.preventDefault();
+    openPresenter();
+  } else if ((e.key === 'p' || e.key === 'P') && HAS_PARTS && !e.metaKey && !e.ctrlKey && !e.altKey) {
+    setParts(!showAllParts());
+  } else if (e.key === 'q' || e.key === 'Q') {
+    toggleQr();
+  } else if (e.key === 'Escape') {
+    toggleQr(false);
+  }
+});
+
+document.addEventListener('click', e => {
+  if (isIframe || isPresenter || isMobile()) return;   // mobile: only the bottom-bar arrows navigate
+  if (e.target.closest('button, a, input, iframe, .mknn-iframe-box, #glossary, #qr-overlay')) return;
+  const x = e.clientX / window.innerWidth;
+  if (x < 0.28) stepBackward(false);
+  else stepForward(false);
+});
+
+let touchStartX = 0;
+document.addEventListener('touchstart', e => {
+  if (!isIframe && !isPresenter) touchStartX = e.touches[0].clientX;
+}, { passive: true });
+document.addEventListener('touchend', e => {
+  if (isIframe || isPresenter || isMobile()) return;
+  const dx = e.changedTouches[0].clientX - touchStartX;
+  if (Math.abs(dx) > 50) {
+    if (dx < 0) stepForward(false);
+    else stepBackward(false);
+  }
+}, { passive: true });
+
+// Mobile bottom bar
+document.getElementById('mn-prev').addEventListener('click', e => { e.stopPropagation(); stepBackward(false); });
+document.getElementById('mn-next').addEventListener('click', e => { e.stopPropagation(); stepForward(false); });
+document.getElementById('mn-replay').addEventListener('click', e => {
+  e.stopPropagation();
+  const anim = getAnimForSlide(current);
+  if (anim) sendAnimCmd(anim, 'goto', anim.idx);
+});
+MOBILE_MQ.addEventListener('change', () => {
+  document.documentElement.classList.toggle('mobile', isMobile());
+  setLang(LANG, true);   // re-render top-bar labels (icon-only on mobile)
+});
+
+function readHash() {
+  const h = parseInt(location.hash.replace('#', ''), 10);
+  return (!isNaN(h) && h >= 1 && h <= totalSlides) ? h - 1 : 0;   // #4 = the slide whose counter says 04
+}
+window.addEventListener('hashchange', () => goTo(readHash()));
+
+// Presenter View helpers
+function openPresenter() {
+  if (isPresenter) return;
+  const w = window.open(
+    location.pathname + '?presenter=1' + location.hash,
+    'deck-presenter',
+    'width=1140,height=800,scrollbars=yes,resizable=yes'
+  );
+  if (w) w.focus();
+}
+document.getElementById('presenter-btn').addEventListener('click', e => {
+  e.stopPropagation();
+  openPresenter();
+});
+
+function getSlideTitle(slide) { return slideTitle(slide); }   // the headline without its part marker
+
+function renderPresenter() {
+  if (!isPresenter) return;
+  const slide = slides[current];
+  const next = slides[current + 1];
+  const lbl = sectionLabel(slide.dataset.section || 'setup');
+  document.querySelector('#presenter-view .pv-counter').innerHTML =
+    `<span class="cur">${pad(current + 1)}</span> / ${pad(totalSlides)}`;
+  document.querySelector('#presenter-view .pv-title').textContent = getSlideTitle(slide);
+  document.querySelector('#presenter-view .pv-section').innerHTML =
+    `<span class="num">${lbl.num}</span> ${lbl.name}`;
+  const aside = slide.querySelector('aside.notes');
+  const notesEl = document.querySelector('#presenter-view .pv-notes');
+  notesEl.innerHTML = aside ? aside.innerHTML : `<p><em>${UI[LANG].noNotes}</em></p>`;
+  notesEl.scrollTop = 0;
+  document.querySelector('#presenter-view .pv-next b').textContent =
+    next ? getSlideTitle(next) : UI[LANG].end;
+}
+
+if (channel) {
+  channel.onmessage = e => {
+    if (!e.data || e.data.p === isPresenter) return;   // only deck <-> presenter: two open tabs of the deck stay independent
+    if (e.data.type === 'goto' && e.data.slide !== current) {
+      suppressBroadcast = true;
+      goTo(e.data.slide);
+      suppressBroadcast = false;
+    } else if (e.data.type === 'lang' && e.data.lang !== LANG) {
+      setLang(e.data.lang, true);
+    } else if (e.data.type === 'mode' && e.data.mode !== currentMode) {
+      setMode(e.data.mode, true);
+    } else if (e.data.type === 'request-state' && !isPresenter) {
+      channel.postMessage({ p: isPresenter, type: 'goto', slide: current });
+    }
+  };
+}
+
+function updateClocks() {
+  if (!isPresenter) return;
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  document.querySelector('.pv-clock .val.time').textContent = `${hh}:${mm}`;
+  if (presenterStart === null) presenterStart = Date.now();
+  const sec = Math.floor((Date.now() - presenterStart) / 1000);
+  const em = String(Math.floor(sec / 60)).padStart(2, '0');
+  const es = String(sec % 60).padStart(2, '0');
+  document.querySelector('.pv-clock .val.elapsed').textContent = `${em}:${es}`;
+}
+
+EMBEDDED_ANIMS.forEach(anim => {
+  if (anim.iframe) {
+    anim.iframe.addEventListener('load', () => {
+      if (isPresenter) return;
+      if (!anim.live) return;
+      if (showAllParts() || anim.busy) showStills(anim);
+      else if (current === anim.slideIdx && getAnimForSlide(current) === anim) sendAnimCmd(anim, 'goto', anim.idx);
+    });
+  }
+});
+
+
+// ---- Per-slide QR code (desktop): scan to open the current slide on the blog ----
+// Set SLIDE_LINK to this deck's public URL once it is published; while empty, no QR is shown.
+const SLIDE_LINK = '';   // e.g. 'https://USER.github.io/REPO/' — empty keeps the QR feature off
+const qrBtn = document.getElementById('slide-qr');
+const qrOverlay = document.getElementById('qr-overlay');
+function slideUrl(i) { return SLIDE_LINK + '#' + (i + 1); }
+function qrSvg(text) {
+  const qr = qrcode(0, 'L');
+  qr.addData(text);
+  qr.make();
+  const n = qr.getModuleCount(), q = 2;
+  let d = '';
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) if (qr.isDark(r, c)) d += `M${c + q},${r + q}h1v1h-1z`;
+  return `<svg viewBox="0 0 ${n + 2 * q} ${n + 2 * q}" shape-rendering="crispEdges"><path d="${d}" fill="#111"/></svg>`;
+}
+// Only on the title slide, the live-animation slide
+const QR_SLIDES = new Set(slides.map((s, i) => s.hasAttribute('data-qr') ? i : -1).filter(i => i >= 0));
+let qrFor = -1;
+function updateSlideQr() {
+  if (!SLIDE_LINK || typeof qrcode === 'undefined' || isIframe || isPresenter) return;   // offline: no QR
+  const show = QR_SLIDES.has(current);
+  qrBtn.classList.toggle('ready', show);
+  if (!show) { toggleQr(false); return; }
+  if (qrFor !== current) {
+    qrFor = current;
+    const svg = qrSvg(slideUrl(current));
+    qrBtn.innerHTML = svg;
+    qrOverlay.querySelector('.qr-big').innerHTML = svg;
+  }
+  qrOverlay.querySelector('.qr-cap').textContent =
+    `${UI[LANG].slide} ${pad(current + 1)} · ${slideUrl(current).replace(/^https:\/\//, '')}`;
+}
+function toggleQr(force) {
+  const open = force === undefined ? !qrOverlay.classList.contains('open') : force;
+  qrOverlay.classList.toggle('open', open && qrBtn.classList.contains('ready'));
+}
+qrBtn.addEventListener('click', e => { e.stopPropagation(); toggleQr(true); });
+qrOverlay.addEventListener('click', e => { e.stopPropagation(); toggleQr(false); });
+
+// ---- Language switching ----
+function setLang(l, fromBroadcast) {
+  LANG = l === 'pl' ? 'pl' : 'en';
+  localStorage.setItem('prh-lang', LANG);
+  document.documentElement.setAttribute('lang', LANG);
+  i18nEls.forEach(el => {
+    const k = el.dataset.i18n;
+    el.innerHTML = (LANG === 'pl' && PL[k] !== undefined) ? PL[k] : el._en;
+  });
+  // Chrome
+  document.getElementById('glossary-btn').textContent = chromeLabel(UI[LANG].glossary);
+  document.getElementById('presenter-btn').textContent = UI[LANG].notes;
+  document.getElementById('lang-toggle').textContent = chromeLabel(UI[LANG].lang);
+  document.getElementById('mn-replay').textContent = UI[LANG].replay;
+  document.getElementById('g-search').placeholder = UI[LANG].search;
+  document.querySelector('#presenter-view .pv-next').firstChild.nodeValue = UI[LANG].next + ' ';
+  document.querySelector('#presenter-view .pv-clock .lab').textContent = UI[LANG].elapsed;
+  document.querySelectorAll('#presenter-view .pv-clock .lab')[1].textContent = UI[LANG].clock;
+  if (isPresenter) document.title = UI[LANG].presenterTitle;
+  updateThemeButton();
+  updateModeButton();
+  // Embedded animations are separate documents: reload them with ?lang=
+  EMBEDDED_ANIMS.forEach(anim => {
+    if (!anim.iframe) return;
+    const base = ANIM_SRC[anim.iframe.id];
+    const want = LANG === 'pl' ? base + (base.includes('?') ? '&' : '?') + 'lang=pl' : base;
+    if (anim.iframe.dataset.src !== want) { anim.iframe.dataset.src = want; if (anim.live) { dropFrame(anim); loadFrame(anim); } }
+    updateAnimPill(anim);
+  });
+  updateChrome();
+  renderPresenter();
+  if (channel && !fromBroadcast) channel.postMessage({ p: isPresenter, type: 'lang', lang: LANG });
+}
+function toggleLang() { if (!Object.keys(PL).length) return; setLang(LANG === 'pl' ? 'en' : 'pl'); }
+document.getElementById('lang-toggle').addEventListener('click', e => { e.stopPropagation(); toggleLang(); });
+
+// Init
+slides[0].classList.remove('active');
+current = readHash();
+EMBEDDED_ANIMS.forEach(a => { if (a.iframe.getAttribute('src')) a.live = true; });   // decks that still use src=
+framesOn = true; syncFrames(); if (PRINT_DECK) loadAllStills();
+slides[current].classList.add('active');
+updateChrome();
+
+if (isIframe) {
+  document.documentElement.classList.add('in-iframe');
+}
+if (!Object.keys(PL).length) { LANG = 'en'; document.getElementById('lang-toggle').hidden = true; }   // no translation file loaded
+setLang(LANG, true);   // apply the saved / requested language (also sets button labels)
+if (isPresenter) {
+  document.documentElement.classList.add('presenter-mode');
+  document.title = UI[LANG].presenterTitle;
+  renderPresenter();
+  if (channel) channel.postMessage({ p: isPresenter, type: 'request-state' });
+  updateClocks();
+  setInterval(updateClocks, 1000);
+}
+// Animations that finished loading before this script ran missed their cue: start the visible one now
+if (!isPresenter) { const a0 = getAnimForSlide(current); if (showAllParts()) EMBEDDED_ANIMS.forEach(showStills); else if (a0) sendAnimCmd(a0, 'goto', a0.idx); }
+</script>
+<script>
+/* "Open in new tab" link on each animation frame: the standalone page loops by itself and has its own playback bar. */
+document.querySelectorAll('.fig-frame iframe.deck-anim').forEach(function (f) {
+  var a = document.createElement('a');
+  a.className = 'anim-pop'; a.target = '_blank'; a.rel = 'noopener';
+  var p = (f.dataset.src || f.getAttribute('src') || '').split('?'), q = (p[1] || '').split('&').filter(function (x) { return x && x !== 'pause' && x.indexOf('id=') !== 0; }).join('&');
+  a.href = p[0] + (q ? '?' + q : '');   // drop the deck-only options, keep e.g. ?v= so the browser never opens an outdated copy
+  a.textContent = '\u2197 Open in new tab'; a.title = 'Open this animation on its own page, full size';
+  f.parentNode.insertBefore(a, f);
+});
+</script>
+</body>
+</html>
