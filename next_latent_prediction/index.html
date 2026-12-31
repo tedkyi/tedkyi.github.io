@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Next-Latent Prediction Transformers Learn Compact World Models — ML Paper Review</title>
+<title>Next-Latent Prediction: an explainer</title>
 <meta name="deck-name" content="NextLat">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -1057,6 +1057,18 @@ html.presenter-mode #slide-qr, html.presenter-mode #qr-overlay { display: none !
 .still-pic .tl  { font-family: 'Times New Roman', Times, 'STIX Two Text', serif; font-weight: 700; font-size: 25px; fill: #222; text-anchor: middle; }
 .still-pic .tl .sb { font-size: 17px; }
 .still-pic .ttl { font-family: 'DM Sans', system-ui, sans-serif; font-size: 22px; font-weight: 600; fill: #222; text-anchor: middle; }
+
+/* Cover slide: title, summary, facts about the paper, byline with the date below, first page of the paper */
+.cover-lead { max-width: 760px; margin: 22px 0 18px; font-size: 20px; line-height: 1.5; color: var(--text-dim); }
+h1 + .pill-row { margin-top: 22px; }
+.pill.paper { background: var(--green); border-color: var(--green); color: var(--bg); text-decoration: none; }
+.pill.paper:hover, .pill.paper:focus-visible { text-decoration: underline; }
+.byline { flex-direction: column; gap: 4px; }
+.cover-page { display: block; max-width: 440px; justify-self: end; }
+.cover-page img { width: 100%; height: auto; max-height: calc(var(--vh) * 68); object-fit: contain; }
+.cover-page .fig-src { top: auto; bottom: 8px; }   /* the top of the page holds the paper title */
+.cover-lead { text-wrap: pretty; }
+@media (max-width: 900px) { .cover-page { justify-self: center; } .cover-page img { max-height: calc(var(--vh) * 30); } .cover-lead { font-size: 17px; margin: 14px 0; } }
 </style>
 </head>
 <body>
@@ -1065,7 +1077,7 @@ html.presenter-mode #slide-qr, html.presenter-mode #qr-overlay { display: none !
 <header id="topbar">
   <div class="brand">
     <span class="dot"></span>
-    <span>ML Paper Review</span>
+    <span>ML paper explainers</span>
     <span class="sep">·</span>
     <span class="section-marker"><span class="num">00</span> setup</span>
   </div>
@@ -1146,20 +1158,17 @@ html.presenter-mode #slide-qr, html.presenter-mode #qr-overlay { display: none !
   <div class="title-grid">
     <div>
       <h1 class="anim d1">Next-Latent Prediction Transformers Learn<br><span class="c-green">Compact World Models</span></h1>
+      <p class="cover-lead anim d2">Language models are trained to predict the next token. This paper also trains them to predict their own next hidden state, which pushes them toward compact models of the world.</p>
       <div class="pill-row anim d3">
         <span class="pill green">Microsoft Research</span>
-        <span class="pill blue">Teoh et al.</span>
-        <span class="pill amber">arXiv 2511.05963</span>
+        <span class="pill blue">Teoh et al. (2025)</span>
+        <a class="pill paper" href="https://arxiv.org/abs/2511.05963" target="_blank" rel="noopener">Read the paper ↗</a>
       </div>
-      <div class="meta-bar anim d3">
-        <span>ML paper review by <b>Ted Kyi</b></span>
-          <span>August 2026</span>
-        <span><a href="https://arxiv.org/abs/2511.05963" target="_blank" rel="noopener" style="color:inherit">https://arxiv.org/abs/2511.05963</a></span>
-      </div>
+      <div class="meta-bar byline anim d3"><span>Explainer by <b>Ted Kyi</b></span><span>August 2026</span></div>
     </div>
-    <div class="fig-frame anim d2">
+    <div class="fig-frame cover-page anim d2">
       <a class="fig-src" href="https://arxiv.org/abs/2511.05963" target="_blank" rel="noopener">From arXiv ↗</a>
-      <img src="assets/paper-first-page.png" alt="First page of the paper Next-Latent Prediction Transformers Learn Compact World Models, with the Figure 1 overview of predictive mechanisms">
+      <a href="https://arxiv.org/abs/2511.05963" target="_blank" rel="noopener"><img src="assets/paper-first-page.png" alt="First page of the paper Next-Latent Prediction Transformers Learn Compact World Models, with the Figure 1 overview of predictive mechanisms"></a>
     </div>
   </div>
 </section>

@@ -1200,6 +1200,20 @@ ul.clean ul.clean li, .dg-text ul.clean li { font-size: .94em; }
 .dg-bullets ul.clean li { font-size: clamp(17px, 1.45vw, 21px); line-height: 1.45; color: var(--text-dim); }
 .dg-bullets ul.clean ul.clean li { font-size: .92em; }
 .dg-lead { margin-bottom: 8px; }
+
+/* Cover slide: title, summary, facts about the paper, byline with the date below, first page of the paper */
+.cover-lead { max-width: 760px; margin: 22px 0 18px; font-size: 20px; line-height: 1.5; color: var(--text-dim); }
+h1 + .pill-row { margin-top: 22px; }
+.pill.paper { background: var(--green); border-color: var(--green); color: var(--bg); text-decoration: none; }
+.pill.paper:hover, .pill.paper:focus-visible { text-decoration: underline; }
+.byline { flex-direction: column; gap: 4px; }
+.cover-page { display: block; max-width: 440px; justify-self: end; }
+.cover-page img { width: 100%; height: auto; max-height: calc(var(--vh) * 68); object-fit: contain; }
+.cover-dg { width: 100%; padding: 22px 18px; } .cover-dg svg { display: block; width: 100%; height: auto; max-height: calc(var(--vh) * 60); }
+.cover-page .fig-src { top: auto; bottom: 8px; }   /* the top of the page holds the paper title */
+.cover-lead { text-wrap: pretty; }
+@media print { .cover-dg { justify-self: center; width: 75%; margin-top: 16px; } }   /* clear of the printed slide number */
+@media (max-width: 900px) { .cover-page { justify-self: center; } .cover-page img, .cover-dg svg { max-height: calc(var(--vh) * 34); } .cover-lead { font-size: 17px; margin: 14px 0; } }
 </style>
 </head>
 <body>
@@ -1276,19 +1290,36 @@ ul.clean ul.clean li, .dg-text ul.clean li { font-size: .94em; }
 <main class="deck">
 
 <section class="slide active" data-section="setup" data-qr>
-  <div class="title-grid solo">
+  <div class="title-grid">
     <div>
       <h1 class="anim d1">LLM <span class="c-green">Routing</span></h1>
+      <p class="cover-lead anim d2">Not every prompt needs the largest model. LLM routing sends each prompt to the model that best balances quality and cost. This talk covers how routers make that choice, and how far they still are from the best possible one.</p>
       <div class="pill-row anim d3">
         <span class="pill green">FrugalGPT (2023)</span>
         <span class="pill blue">RouteLLM (2024)</span>
         <span class="pill amber">vLLM Semantic Router (2025)</span>
         <span class="pill">LLMRouter (2026)</span>
       </div>
-      <div class="meta-bar anim d3">
-        <span><b>Ted Kyi</b></span>
+      <div class="meta-bar byline anim d3">
+        <span>Talk by <b>Ted Kyi</b></span>
         <span>September 12, 2026</span>
       </div>
+    </div>
+    <div class="fig-frame cover-page cover-dg anim d2">
+      <svg viewBox="0 0 440 500" role="img" aria-label="A prompt enters a router, which picks one of three LLMs (small, medium, large); only the chosen model writes the answer">
+        <defs><marker id="cv-navy" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#2b6f77"/></marker><marker id="cv-gray" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#b0b8bc"/></marker></defs>
+        <rect class="dg-box" x="160" y="14" width="120" height="48" rx="8"/><text class="dg-label" x="220" y="39">Prompt</text>
+        <path class="dg-arrow" d="M220,62 L220,96" marker-end="url(#cv-navy)"/>
+        <polygon class="dg-diamond" points="220,98 290,150 220,202 150,150"/><text class="dg-label" x="220" y="151">Router</text>
+        <path class="dg-arrow-alt" d="M185,176 L85,276" marker-end="url(#cv-gray)"/>
+        <path class="dg-arrow" d="M220,202 L220,276" marker-end="url(#cv-navy)"/>
+        <path class="dg-arrow-alt" d="M255,176 L355,276" marker-end="url(#cv-gray)"/>
+        <rect class="dg-box-alt" x="12" y="280" width="126" height="48" rx="8"/><text class="dg-label-alt" x="75" y="305">Small LLM</text>
+        <rect class="dg-box-chosen" x="152" y="280" width="136" height="48" rx="8"/><text class="dg-label-chosen" x="220" y="305">Medium LLM</text>
+        <rect class="dg-box-alt" x="302" y="280" width="126" height="48" rx="8"/><text class="dg-label-alt" x="365" y="305">Large LLM</text>
+        <path class="dg-arrow" d="M220,328 L220,434" marker-end="url(#cv-navy)"/>
+        <rect class="dg-box" x="160" y="438" width="120" height="48" rx="8"/><text class="dg-label" x="220" y="463">Answer</text>
+      </svg>
     </div>
   </div>
 </section>
